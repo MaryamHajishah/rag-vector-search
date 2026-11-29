@@ -1,0 +1,10 @@
+# Keep the build context small and secrets out of the image: only requirements.txt and src/ are copied.
+.venv/
+.env
+data/
+logs/
+eval/
+tests/
+.pytest_cache/
+**/__pycache__/
+.git/

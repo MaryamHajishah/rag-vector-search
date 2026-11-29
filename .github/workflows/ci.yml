@@ -1,0 +1,52 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  PYTHONPATH: src
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - name: Install (CPU torch first, never the CUDA wheel)
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
+      - name: Hugging Face cache (bge-small tokenizer and model)
+        uses: actions/cache@v4
+        with: {path: ~/.cache/huggingface, key: hf-bge-small-en-v1.5}
+      - name: Unit tests (no Postgres or Qdrant in this job, so the services tests are skipped)
+        run: pytest -q
+
+  retrieval-gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: {POSTGRES_USER: rvs, POSTGRES_PASSWORD: rvs, POSTGRES_DB: rvs}
+        ports: ["5433:5432"]   # the same host port as docker-compose.yml, so the default PG_DSN works
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U rvs -d rvs" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - name: Install (CPU torch first, never the CUDA wheel)
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
+      - name: Hugging Face cache (bge-small tokenizer and model)
+        uses: actions/cache@v4
+        with: {path: ~/.cache/huggingface, key: hf-bge-small-en-v1.5}
+      - name: Embed the AI Act fixture, build HNSW, hybrid retrieval, fail below eval/thresholds.yaml
+        run: python eval/ci_gate.py
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t rag-vector-search-api:${{ github.sha }} .

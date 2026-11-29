@@ -1,0 +1,32 @@
+[
+  {
+    "code": "AIA",
+    "celex": "32024R1689",
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R1689",
+    "file": "data/raw/AIA.html",
+    "downloaded_at_utc": "2026-11-27T17:45:18+00:00",
+    "source": "existing file",
+    "bytes": 1353990,
+    "sha256": "bd9957deaef3c2c879048a53e69a9c4a81bafbd5486508ed44af7d23efc50887"
+  },
+  {
+    "code": "GDPR",
+    "celex": "32016R0679",
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679",
+    "file": "data/raw/GDPR.html",
+    "downloaded_at_utc": "2026-11-27T17:46:04+00:00",
+    "source": "existing file",
+    "bytes": 873276,
+    "sha256": "42f8e9cb3910fe39d1b49545cdcb79bed3ef7819f7acee1f8529dd6d9580dce6"
+  },
+  {
+    "code": "MDR",
+    "celex": "32017R0745",
+    "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32017R0745",
+    "file": "data/raw/MDR.html",
+    "downloaded_at_utc": "2026-11-27T17:46:16+00:00",
+    "source": "existing file",
+    "bytes": 1801994,
+    "sha256": "3ccfbc5c2e18c5e9e09d6a5a40b6498c08f23199f5b03527e5b2bb8eec9d059b"
+  }
+]

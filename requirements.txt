@@ -1,0 +1,18 @@
+pytest>=8.0
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+transformers>=4.40   # chunk.py uses only its tokenizer; the model runs through sentence-transformers
+# CPU torch first (never the CUDA wheel): pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.4
+sentence-transformers>=3.0
+numpy>=1.26
+psycopg[binary]>=3.1
+pgvector>=0.3
+qdrant-client>=1.20,<1.21   # 1.20.x to match the pinned server qdrant/qdrant:v1.20.2
+httpx>=0.27            # Ollama /api/chat
+google-genai>=2.0      # Gemini API: optional generator (LLM_PROVIDER=gemini) and the judge; tested with 2.33
+python-dotenv>=1.0
+pyyaml>=6.0            # eval/thresholds.yaml for the CI retrieval gate
+fastapi>=0.115         # src/rvs/api/main.py; tested with 0.162
+uvicorn>=0.30          # serves the API in the Docker image
