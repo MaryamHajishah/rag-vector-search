@@ -22,6 +22,7 @@ In order:
     cp .env.example .env
     make up                            # Postgres + pgvector, Qdrant
     make download chunk embed index    # corpus, chunks, embeddings, all indexes
+    make sync                          # after the chunks change: update both stores in place
     make eval-grid                     # retrieval runs (make eval-baseline: vector mode only)
     python eval/summarize.py           # the retrieval table
     make llm-up                        # Ollama with qwen2.5:3b
@@ -64,6 +65,8 @@ them on first use into the `hfcache` volume.
   not matter.
 - `BAAI/bge-reranker-base` reranks the fused top 20. It adds 0.031 recall@5 on legal units at about 6 s per query,
   so it is opt-in.
+- Incremental re-ingestion (`make sync`) compares each store with the chunk file by content hash and only embeds
+  and writes new or changed chunks, so one changed paragraph takes 0.14 s instead of re-embedding the corpus.
 - The refusal threshold is calibrated on the dev split only and not retuned on test, so the test numbers are not
   fitted to the threshold.
 - The LLM judge (Gemini) is checked against reference labels with Cohen's kappa before its verdicts are trusted.

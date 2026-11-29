@@ -2,7 +2,7 @@ export PYTHONPATH := src
 # The generator model, from .env (fallback qwen2.5:3b).
 OLLAMA_MODEL ?= $(or $(shell sed -n 's/^OLLAMA_MODEL=//p' .env 2>/dev/null),qwen2.5:3b)
 
-.PHONY: install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv
+.PHONY: install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv sync
 
 install:  ; pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
 # Only the databases: the api service is built and started with docker compose up -d --build api.
@@ -18,6 +18,9 @@ ci-local: ; python eval/ci_gate.py
 download: ; python -m rvs.ingest.download
 chunk:    ; python -m rvs.ingest.chunk
 embed:    ; python -m rvs.ingest.embed
+# Incremental re-ingestion: re-embed and upsert only new or changed legal-unit chunks, delete removed ones,
+# in both stores. Needs the stores built by make index.
+sync:     ; python -m rvs.ingest.sync --strategy legal_unit
 
 # pgvector x 3 indexes x 2 strategies, then Qdrant x 2 strategies. HNSW is built last for pgvector,
 # because a table keeps only the index built last.

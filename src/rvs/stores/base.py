@@ -1,4 +1,4 @@
-"""What every vector store offers: the same four calls, and search results as Hit."""
+"""What every vector store offers: the same five calls, and search results as Hit."""
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -17,3 +17,4 @@ class VectorStore(Protocol):
     def upsert(self, chunks: list[dict], vectors: np.ndarray) -> None: ...
     def search(self, vector: np.ndarray, k: int, regulation: str | None = None) -> list[Hit]: ...
     def delete(self, chunk_ids: list[str]) -> None: ...
+    def hashes(self) -> dict[str, str]: ...  # chunk_id -> content_hash of every stored chunk (for rvs.ingest.sync)

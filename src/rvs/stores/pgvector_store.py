@@ -147,3 +147,12 @@ class PgVectorStore:
 
     def delete(self, chunk_ids: list[str]) -> None:
         self.conn.execute(f"DELETE FROM {self.table} WHERE chunk_id = ANY(%s)", (list(chunk_ids),))
+
+    def hashes(self) -> dict[str, str]:
+        return dict(self.conn.execute(f"SELECT chunk_id, content_hash FROM {self.table}").fetchall())
+
+    def ann_indexes(self) -> list[str]:
+        """The ANN index names on the table (at most one: hnsw or ivfflat)."""
+        rows = self.conn.execute("SELECT indexname FROM pg_indexes WHERE tablename = %s AND indexname IN (%s, %s)",
+                                 (self.table, f"{self.table}_hnsw", f"{self.table}_ivfflat")).fetchall()
+        return [r[0] for r in rows]

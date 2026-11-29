@@ -192,10 +192,38 @@ AI Act article, as the fixture has no GDPR or MDR text.
 | MRR | 0.4688 |
 | Gate minimum (`eval/thresholds.yaml`) | 0.43 (measured minus 0.10, rounded down) |
 
+## Incremental re-ingestion
+
+From `make sync` and `python -m rvs.ingest.sync --strategy legal_unit --chunks /tmp/lu_edit.jsonl` on the real
+legal_unit table and collection, 29 Nov 2026. The edited copy of the chunk file has one word changed in
+GDPR:art:6:1 ("lawful" to "legal") and the line GDPR:art:94:2 deleted. Step 4 syncs the original file back.
+
+| Step | Chunk file | Store | New | Changed | Removed | Unchanged | Newly embedded | Seconds | Rows after |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | original | pgvector | 0 | 0 | 0 | 2209 | 0 | 0.01 | 2209 |
+| 1 | original | Qdrant | 0 | 0 | 0 | 2209 | 0 | 0.07 | 2209 |
+| 2 | edited | pgvector | 0 | 1 | 1 | 2207 | 1 | 0.14 | 2208 |
+| 2 | edited | Qdrant | 0 | 1 | 1 | 2207 | 0 | 0.08 | 2208 |
+| 3 | edited, again | pgvector | 0 | 0 | 0 | 2208 | 0 | 0.01 | 2208 |
+| 3 | edited, again | Qdrant | 0 | 0 | 0 | 2208 | 0 | 0.09 | 2208 |
+| 4 | original | pgvector | 1 | 1 | 0 | 2207 | 0 | 0.03 | 2209 |
+| 4 | original | Qdrant | 1 | 1 | 0 | 2207 | 0 | 0.08 | 2209 |
+
+- Seconds exclude loading the embedding model, which took 6.2 s once, in step 2. Updating one changed paragraph
+  took 0.14 s in pgvector (one text embedded, one row upserted, one deleted). Embedding all 2,209 legal-unit chunks
+  takes 131.9 s. At this corpus size the database writes are cheap either way (a full pgvector reload and HNSW
+  build takes about 1.1 s, from `make index`), so the saving is the embedding work.
+- Each text is embedded at most once: Qdrant embeds nothing in step 2 because the pgvector pass put the new text in
+  the embedding cache, and step 4 embeds nothing because both original texts are still cached.
+- After step 4 both stores hold the same 2,209 chunk ids and content hashes as before the test, and pgvector holds
+  the same embeddings. `python eval/run_eval.py --index hnsw --strategy legal_unit --mode vector --out
+  /tmp/check.jsonl` with `--store pgvector` and with `--store qdrant` gives recall@5 0.646 and MRR 0.601 for both.
+- The pgvector HNSW index stays in place and takes the inserts and deletes. IVFFlat lists are not retrained on
+  insert, so sync prints a warning for a table with an IVFFlat index.
+
 ## Not run
 
 - Judge stability across runs. The free tier allows 20 requests a day per model and one judge run needs 20.
-- Incremental re-ingestion (Subplan 9): deferred, planned for later.
 - Faithfulness labels by a person, and a check of the eval set by a legal expert.
 - Answer evaluation with Gemini as the generator: only `qwen2.5:3b` was evaluated.
 - Scale tests beyond this corpus (2,209 and 645 chunks), GPU runs, other embedding models, multilingual

@@ -86,3 +86,13 @@ class QdrantStore:
 
     def delete(self, chunk_ids: list[str]) -> None:
         self.client.delete(self.collection, models.PointIdsList(points=[point_id(c) for c in chunk_ids]), wait=True)
+
+    def hashes(self) -> dict[str, str]:
+        """Scrolls all points, payload fields only (no vectors), 1,000 per page."""
+        out, offset = {}, None
+        while True:
+            points, offset = self.client.scroll(self.collection, limit=1000, offset=offset,
+                                                with_payload=["chunk_id", "content_hash"], with_vectors=False)
+            out.update({p.payload["chunk_id"]: p.payload["content_hash"] for p in points})
+            if offset is None:
+                return out
