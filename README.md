@@ -7,10 +7,10 @@ measured (recall@5, MRR, p50/p95 latency). Everything runs on a laptop CPU. The 
 
 ## Architecture
 
-1. `rvs.ingest` downloads the EUR-Lex HTML, splits it into legal units and fixed windows, and embeds them with bge-small (disk cache keyed by content hash).
+1. `rvs.ingest` downloads the EUR-Lex HTML, splits it into legal units and fixed windows, and embeds them with bge-small and bge-base (disk cache keyed by content hash).
 2. `rvs.stores` loads the same chunks into pgvector (one table per strategy) and Qdrant (one collection per strategy).
-3. `rvs.retrieve` runs vector search, Postgres full-text search fused with reciprocal rank fusion, and an optional cross-encoder rerank.
-4. `rvs.generate.answer` refuses below a calibrated score, otherwise asks the LLM (Ollama, or Gemini) to answer from the top 5 chunks with chunk-id citations, and logs latency and cost per query.
+3. `rvs.retrieve` runs `article` mode (vector + BM25, one result per article) and the v1 modes: vector, Postgres full-text fused with reciprocal rank fusion, and an optional cross-encoder rerank.
+4. `rvs.generate.answer` refuses below a cosine floor, otherwise asks the LLM (Ollama, or Gemini) to answer from the top `ANSWER_K` articles with chunk-id citations (a partial answer when the passages cover only part of the question), and logs latency and cost per query.
 5. `rvs.api` (FastAPI) serves `/health`, `/search` and `/ask`; `eval/` scores retrieval, answers and an LLM judge, and a CI gate checks recall@5.
 
 ## Run
@@ -18,6 +18,7 @@ measured (recall@5, MRR, p50/p95 latency). Everything runs on a laptop CPU. The 
 In order:
 
     python3 -m venv .venv && . .venv/bin/activate
+    export PYTHONPATH=src              # for the python commands below; make sets it itself
     make install                       # CPU torch, then requirements.txt
     cp .env.example .env
     make up                            # Postgres + pgvector, Qdrant
@@ -25,11 +26,12 @@ In order:
     make sync                          # after the chunks change: update both stores in place
     make eval-grid                     # retrieval runs (make eval-baseline: vector mode only)
     python eval/summarize.py           # the retrieval table
-    make llm-up                        # Ollama with qwen2.5:3b
+    make llm-up                        # native Ollama (~/.local/bin/ollama) with qwen2.5:3b
     python eval/calibrate_refusal.py   # writes REFUSAL_THRESHOLD into .env (dev split)
     python -m rvs.generate.answer "When is an AI system considered high-risk?"
     python eval/answer_eval.py         # citations and refusals on the test split
     python eval/judge.py               # needs GEMINI_API_KEY and JUDGE_MODEL in .env
+    make compare                       # the generator comparison table
     make llm-down                      # before any latency run
     make eval-cv                       # short rerun of the main retrieval rows
     make ci-local                      # the CI retrieval gate
@@ -51,7 +53,7 @@ them on first use into the `hfcache` volume.
 - Legal-unit chunks: a recital, article paragraph or annex section is the unit people cite, and each chunk carries
   a context prefix (regulation, article, title). Fixed 512-token windows have no prefix. Legal units scored
   recall@5 0.646 against 0.464.
-- `BAAI/bge-small-en-v1.5`: 384 dimensions and about 60 s per 1,000 legal-unit chunks on this CPU. The retrieval
+- `BAAI/bge-small-en-v1.5` (v1): 384 dimensions and about 60 s per 1,000 legal-unit chunks on this CPU. The retrieval
   instruction goes on queries only, so passages are embedded once.
 - HNSW with m 16, ef_construction 100 and ef_search 64 in both stores, so pgvector and Qdrant are compared with the
   same graph settings.
@@ -67,8 +69,34 @@ them on first use into the `hfcache` volume.
   so it is opt-in.
 - Incremental re-ingestion (`make sync`) compares each store with the chunk file by content hash and only embeds
   and writes new or changed chunks, so one changed paragraph takes 0.14 s instead of re-embedding the corpus.
+- The default mode is `article` (`RETRIEVAL_MODE`): bge-base vectors and BM25 (weight 0.25) fused with weighted RRF,
+  recitals multiplied by 0.9, one result per article, no reranker. It was chosen on the dev split of eval set v2. Test
+  recall@5 rose from 0.658 to 0.789 and MRR from 0.641 to 0.737, with a median of about 70 ms per query.
+- No cross-reference expansion (adding the articles that the top hits cite): on dev the plain top 10 covers 0.912 of
+  the expected articles, while top 5 plus cited articles covers 0.850 to 0.875 and adds 2.5 to 13.5 articles per
+  question. Siddig et al. (RAGE-KG 2026) found the same on German statutes: the gain disappears once the added text
+  is counted.
+- Context assembly (`CONTEXT_EXPAND=unit`, Subplan 15b): retrieval still selects 10 articles by their best paragraph,
+  but the model gets each whole article, all parts of a recital, or the whole annex section, in document order, each
+  chunk with its own id (at most about 2,500 tokens per unit and 16,000 per context). With one paragraph per article
+  the answer paragraph was often missing (the highest AI Act fine is in Art. 99(3), retrieval found 99(7)) and the
+  model said the act sets no figure. On dev, whole units removed those claims (4 to 0) and raised citation
+  correctness from 0.821 to 0.947, at about three times the input tokens (median 7,200 instead of 2,300) and about
+  1 s more per answer. Gemini only: qwen's 8,192-token context does not fit.
+- Refusal: below a cosine floor (0.6185) the question is refused without an LLM call; above it the generator replies
+  `NOT_COVERED` itself. With qwen as generator, `REFUSAL_DESIGN=cascade` lets `gemini-3.1-flash-lite` check grey-zone
+  questions (floor to 0.67) first, because qwen 3B could not judge whether the passages are enough.
+- Ollama runs natively on the host (`make llm-up`, CPU only with `num_gpu: 0`). The Docker `ollama` service stays in
+  `docker-compose.yml` but is unused: qwen2.5:3b ran out of memory in the 3.9 GB Docker VM.
+- `BAAI/bge-base-en-v1.5` (768 dims) for `article` mode, in its own tables and collections (`..._bge_base`). bge-large
+  scored lower on dev. The bge-small stores stay for the v1 results.
 - The refusal threshold is calibrated on the dev split only and not retuned on test, so the test numbers are not
   fitted to the threshold.
+- Generator: `gemini-3.1-flash-lite` is the default (`LLM_PROVIDER=gemini`), chosen on the dev split in Subplan 15:
+  it refused all unanswerable dev questions and cited correctly in 0.821 of its answers, where `qwen2.5:3b` reached
+  0.500 correct refusals (or 0.15 wrong refusals with the Gemini cascade) and 0.64 citation correctness. The trade-off:
+  Gemini sends the question and the retrieved passages to Google (free tier: Google may use them to improve its
+  products), while `LLM_PROVIDER=ollama` keeps all text on the laptop. The faithfulness judge is also a Gemini model.
 - The LLM judge (Gemini) is checked against reference labels with Cohen's kappa before its verdicts are trusted.
   The reference labels come from Claude, so the kappa is agreement between two LLMs.
 
@@ -77,6 +105,9 @@ them on first use into the `hfcache` volume.
 The 40 questions in `eval/questions.jsonl` were drafted by Claude Code and checked by Claude against the legal
 text, not by a legal expert, so the eval set itself may contain errors. The faithfulness labels in
 `eval/labels.csv` were also made by Claude.
+
+`eval/questions_v2.jsonl` adds 60 questions (100 in total, 50 dev and 50 test), drafted and checked the same way.
+The quote behind each expected article is in `eval/questions_v2_evidence.jsonl`.
 
 ## CI
 

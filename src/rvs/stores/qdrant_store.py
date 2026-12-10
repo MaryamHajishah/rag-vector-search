@@ -1,4 +1,4 @@
-"""Qdrant: one collection per strategy (chunks_legal_unit, chunks_fixed), cosine, HNSW.
+"""Qdrant: one collection per strategy and embedding model (chunks_legal_unit, chunks_legal_unit_bge_base), cosine, HNSW.
 
 HNSW settings match pgvector (m=16, ef_construct=100, search hnsw_ef=64) for a fair comparison.
 Two thresholds are lowered so HNSW is really built and used on collections this small:
@@ -32,22 +32,22 @@ def point_id(chunk_id: str) -> str:
 
 
 class QdrantStore:
-    def __init__(self, strategy: str, url: str = QDRANT_URL):
-        self.strategy = strategy
+    def __init__(self, strategy: str, url: str = QDRANT_URL, model: str = "bge_small"):
+        self.strategy, self.model = strategy, model
         self.client = QdrantClient(url=url, prefer_grpc=True, timeout=60)  # gRPC on 6334: binary, like psycopg
 
     @property
     def collection(self) -> str:
-        return f"chunks_{self.strategy}"
+        return f"chunks_{self.strategy}" + ("" if self.model == "bge_small" else f"_{self.model}")
 
-    def reset(self, strategy: str) -> None:
+    def reset(self, strategy: str, dim: int = 384) -> None:
         """Drop and recreate the collection, with the keyword payload index on regulation."""
         self.strategy = strategy
         if self.client.collection_exists(self.collection):
             self.client.delete_collection(self.collection)
         self.client.create_collection(
             self.collection,
-            vectors_config=models.VectorParams(size=384, distance=models.Distance.COSINE),
+            vectors_config=models.VectorParams(size=dim, distance=models.Distance.COSINE),
             hnsw_config=models.HnswConfigDiff(m=HNSW_M, ef_construct=HNSW_EF_CONSTRUCT,
                                               full_scan_threshold=FULL_SCAN_THRESHOLD_KB),
             optimizers_config=models.OptimizersConfigDiff(indexing_threshold=0),  # off during upload
@@ -96,3 +96,13 @@ class QdrantStore:
             out.update({p.payload["chunk_id"]: p.payload["content_hash"] for p in points})
             if offset is None:
                 return out
+
+    def chunks(self) -> list[dict]:
+        """Every chunk payload without its vector, in chunk_id order (for BM25)."""
+        out, offset = [], None
+        while True:
+            points, offset = self.client.scroll(self.collection, limit=1000, offset=offset, with_payload=True,
+                                                with_vectors=False)
+            out += [p.payload for p in points]
+            if offset is None:
+                return sorted(out, key=lambda c: c["chunk_id"])

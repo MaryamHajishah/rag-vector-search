@@ -1,4 +1,5 @@
-"""PostgreSQL + pgvector: one table per strategy (chunks_legal_unit, chunks_fixed).
+"""PostgreSQL + pgvector: one table per strategy and embedding model (chunks_legal_unit, chunks_fixed for bge-small;
+chunks_legal_unit_bge_base for bge-base).
 
 Index modes on the embedding column:
   exact    no ANN index; every search scans all rows, so it is the recall ceiling
@@ -28,10 +29,11 @@ NAME = re.compile(r"^[a-z_]+$")  # strategy names go into table names
 
 
 class PgVectorStore:
-    def __init__(self, strategy: str, index: str = "exact", probes: int | None = None, dsn: str = PG_DSN):
+    def __init__(self, strategy: str, index: str = "exact", probes: int | None = None, dsn: str = PG_DSN,
+                 model: str = "bge_small"):
         if index not in INDEXES:
             raise ValueError(f"index must be one of {INDEXES}")
-        self.strategy, self.index, self.probes = strategy, index, probes
+        self.strategy, self.index, self.probes, self.model = strategy, index, probes, model
         self.conn = psycopg.connect(dsn, autocommit=True)
         self.conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
         register_vector(self.conn)
@@ -42,11 +44,11 @@ class PgVectorStore:
 
     @property
     def table(self) -> str:
-        if not NAME.match(self.strategy):
-            raise ValueError(f"bad strategy name {self.strategy!r}")
-        return f"chunks_{self.strategy}"
+        if not (NAME.match(self.strategy) and NAME.match(self.model)):
+            raise ValueError(f"bad strategy or model name {self.strategy!r}, {self.model!r}")
+        return f"chunks_{self.strategy}" + ("" if self.model == "bge_small" else f"_{self.model}")
 
-    def reset(self, strategy: str) -> None:
+    def reset(self, strategy: str, dim: int = 384) -> None:
         """Drop and recreate the strategy's table, with the full-text column and its GIN index."""
         self.strategy, self._index_checked = strategy, False
         t = self.table
@@ -63,7 +65,7 @@ class PgVectorStore:
                 text text NOT NULL,
                 content_hash text NOT NULL,
                 strategy text NOT NULL,
-                embedding vector(384) NOT NULL,
+                embedding vector({int(dim)}) NOT NULL,
                 tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED
             )""")
         self.conn.execute(f"CREATE INDEX {t}_tsv ON {t} USING gin (tsv)")  # for keyword search (Subplan 5)
@@ -150,6 +152,11 @@ class PgVectorStore:
 
     def hashes(self) -> dict[str, str]:
         return dict(self.conn.execute(f"SELECT chunk_id, content_hash FROM {self.table}").fetchall())
+
+    def chunks(self) -> list[dict]:
+        """Every chunk without its vector, in chunk_id order (for BM25)."""
+        rows = self.conn.execute(f"SELECT {', '.join(FIELDS)} FROM {self.table} ORDER BY chunk_id").fetchall()
+        return [dict(zip(FIELDS, r)) for r in rows]
 
     def ann_indexes(self) -> list[str]:
         """The ANN index names on the table (at most one: hnsw or ivfflat)."""

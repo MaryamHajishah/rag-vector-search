@@ -16,3 +16,4 @@ python-dotenv>=1.0
 pyyaml>=6.0            # eval/thresholds.yaml for the CI retrieval gate
 fastapi>=0.115         # src/rvs/api/main.py; tested with 0.162
 uvicorn>=0.30          # serves the API in the Docker image
+rank_bm25>=0.2.2       # BM25 list of the article mode

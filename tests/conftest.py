@@ -1,5 +1,16 @@
-"""Registers the `services` marker and skips those tests when Postgres or Qdrant is not reachable."""
+"""Registers the `services` marker and skips those tests when Postgres or Qdrant is not reachable. Answer settings that
+.env may set (python-dotenv loads it when rvs.generate.answer is imported) are cleared for every test, so the tests
+see the code defaults and not the chosen setup (for example CONTEXT_EXPAND=unit, which refuses LLM_PROVIDER=ollama)."""
 import pytest
+
+ANSWER_SETTINGS = ("ANSWER_K", "PROMPT_VERSION", "REFUSAL_DESIGN", "CITATION_PASS", "GREY_HIGH", "CASCADE_MODEL",
+                   "CONTEXT_EXPAND", "CONTEXT_EXPAND_TOP")
+
+
+@pytest.fixture(autouse=True)
+def default_answer_settings(monkeypatch):
+    for name in ANSWER_SETTINGS:
+        monkeypatch.delenv(name, raising=False)
 
 
 def pytest_configure(config):

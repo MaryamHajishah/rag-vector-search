@@ -69,3 +69,13 @@ def test_fixed_windows_overlap_on_real_text(chunks):
         shared = next((a["text"][i:] for i in range(len(a["text"])) if b["text"].startswith(a["text"][i:])), "")
         # 64 tokens, or a few more when the start moved back to the beginning of a word
         assert 64 <= C.text_tokens([shared])[0] <= 72, (a["chunk_id"], b["chunk_id"])
+
+
+def test_superscripts_become_carets_and_footnote_markers_are_dropped(tmp_path):
+    from rvs.ingest.chunk import load, text_of
+    html = tmp_path / "x.html"
+    html.write_text('<p id="t">greater than 10<span class="oj-super">25</span>, 2<sup>3</sup> and Directive'
+                    '<a href="#n"> (<span class="oj-super oj-note-tag">3</span>)</a> applies</p>')
+    text = text_of(load(html).find(id="t"))
+    assert "10^25" in text and "2^3" in text
+    assert "Directive" in text and "^3)" not in text and "(3" not in text

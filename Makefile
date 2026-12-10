@@ -2,33 +2,50 @@ export PYTHONPATH := src
 # The generator model, from .env (fallback qwen2.5:3b).
 OLLAMA_MODEL ?= $(or $(shell sed -n 's/^OLLAMA_MODEL=//p' .env 2>/dev/null),qwen2.5:3b)
 
-.PHONY: install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv sync
+.PHONY: s15-resume s15b-resume install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv sync compare
 
 install:  ; pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
 # Only the databases: the api service is built and started with docker compose up -d --build api.
 up:       ; docker compose up -d --wait postgres qdrant
 down:     ; docker compose down
 # Ollama (profile llm) only for generation; stop it with llm-down before any latency run.
-llm-up:   ; docker compose --profile llm up -d --wait ollama && docker compose exec ollama ollama pull $(OLLAMA_MODEL)
-llm-down: ; docker compose --profile llm stop ollama
+# Native Ollama (rules 11.7; the Docker ollama service is kept in compose but unused: it ran out of memory in the VM).
+# LLAMA_ARG_CACHE_RAM=0 reaches Ollama's llama-server and disables its prompt cache, which grew to ~6.3 GB in one
+# 50-question run and was OOM-killed (Subplan 14); the log then says "prompt cache is disabled".
+OLLAMA_BIN ?= $(HOME)/.local/bin/ollama
+llm-up:
+	@pgrep -x ollama >/dev/null || { mkdir -p logs; LLAMA_ARG_CACHE_RAM=0 OLLAMA_HOST=127.0.0.1:11434 setsid nohup $(OLLAMA_BIN) serve >> logs/ollama.log 2>&1 & sleep 3; }
+	OLLAMA_HOST=127.0.0.1:11434 $(OLLAMA_BIN) pull $(OLLAMA_MODEL)
+llm-down:
+	-pkill -x ollama; pkill -x llama-server   # by process name: pkill -f "ollama serve" would also match this shell
+	-docker compose --profile llm stop ollama
 ps:       ; docker compose ps
 test:     ; pytest -q
 # The CI retrieval gate (.github/workflows/ci.yml, job retrieval-gate) against the compose Postgres.
 ci-local: ; python eval/ci_gate.py
+# Generator comparison table (reads eval/results/*.jsonl, no API calls). Add --write-results by hand to update RESULTS.md.
+compare:  ; python eval/compare_generators.py
+# Subplan 15, resumable: dev answers (Gemini), choice, test answers, judge, spot-check file. Prints S15 DONE or
+# S15 PAUSED (exit 75) when a daily Gemini quota stops it; run it again after 09:00 Rome.
+s15-resume: ; python eval/s15.py resume
+# Subplan 15b, resumable: the chosen setup (eval/results/s15b_choice.json) on v2 test once, Subplan 15's judge to its
+# end, then the judge on the chosen setup's test answers and eval/labels_v2b.csv. Prints S15B DONE or S15B PAUSED.
+s15b-resume: ; python eval/s15b.py resume
 download: ; python -m rvs.ingest.download
 chunk:    ; python -m rvs.ingest.chunk
-embed:    ; python -m rvs.ingest.embed
+embed:    ; python -m rvs.ingest.embed && python -m rvs.ingest.embed --model bge_base --strategy legal_unit
 # Incremental re-ingestion: re-embed and upsert only new or changed legal-unit chunks, delete removed ones,
 # in both stores. Needs the stores built by make index.
-sync:     ; python -m rvs.ingest.sync --strategy legal_unit
+sync:     ; python -m rvs.ingest.sync --strategy legal_unit && python -m rvs.ingest.sync --strategy legal_unit --model bge_base
 
-# pgvector x 3 indexes x 2 strategies, then Qdrant x 2 strategies. HNSW is built last for pgvector,
+# pgvector x 3 indexes x 2 strategies, Qdrant x 2 strategies, then the bge-base stores of the article mode (HNSW). HNSW is built last for pgvector,
 # because a table keeps only the index built last.
 index:
 	set -e; for s in legal_unit fixed; do \
 	  for i in exact ivfflat hnsw; do python -m rvs.stores.build --store pgvector --index $$i --strategy $$s; done; \
 	  python -m rvs.stores.build --store qdrant --strategy $$s; \
-	done
+	done; \
+	for st in pgvector qdrant; do python -m rvs.stores.build --store $$st --strategy legal_unit --model bge_base; done
 
 # Vector-only baseline: 8 settings plus IVFFlat's second probes value (10 runs). A pgvector table holds
 # one ANN index at a time, so each pgvector mode is rebuilt first; Qdrant keeps what `make index` built.

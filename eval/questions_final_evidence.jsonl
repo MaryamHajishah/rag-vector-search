@@ -1,0 +1,42 @@
+{"id": "f01", "article_key": "AIA:art:85", "chunk_id": "AIA:art:85", "quote": "may submit complaints to the relevant market surveillance authority"}
+{"id": "f02", "article_key": "AIA:art:46", "chunk_id": "AIA:art:46:1", "quote": "That authorisation shall be for a limited period while the necessary conformity assessment procedures are being carried out"}
+{"id": "f03", "article_key": "GDPR:art:21", "chunk_id": "GDPR:art:21:3", "quote": "the personal data shall no longer be processed for such purposes"}
+{"id": "f04", "article_key": "GDPR:art:18", "chunk_id": "GDPR:art:18:1", "quote": "the accuracy of the personal data is contested by the data subject, for a period enabling the controller to verify the accuracy"}
+{"id": "f05", "article_key": "MDR:art:17", "chunk_id": "MDR:art:17:2", "quote": "shall be considered to be the manufacturer of the reprocessed device"}
+{"id": "f06", "article_key": "MDR:art:5", "chunk_id": "MDR:art:5:5", "quote": "devices, manufactured and used only within health institutions established in the Union, provided that all of the following conditions are met"}
+{"id": "f07", "article_key": "MDR:art:10", "chunk_id": "MDR:art:10:16", "quote": "in a manner that is proportionate to the risk class, type of device and the size of the enterprise, have measures in place to provide sufficient financial coverage"}
+{"id": "f08", "article_key": "GDPR:art:25", "chunk_id": "GDPR:art:25:3", "quote": "An approved certification mechanism pursuant to Article 42 may be used as an element to demonstrate compliance"}
+{"id": "f08", "article_key": "GDPR:art:42", "chunk_id": "GDPR:art:42:4", "quote": "does not reduce the responsibility of the controller or the processor for compliance with this Regulation"}
+{"id": "f09", "article_key": "GDPR:art:56", "chunk_id": "GDPR:art:56:1", "quote": "the supervisory authority of the main establishment or of the single establishment of the controller or processor shall be competent to act as lead supervisory authority"}
+{"id": "f09", "article_key": "GDPR:art:60", "chunk_id": "GDPR:art:60:3", "quote": "submit a draft decision to the other supervisory authorities concerned for their opinion and take due account of their views"}
+{"id": "f10", "article_key": "AIA:art:91", "chunk_id": "AIA:art:91:1", "quote": "The Commission may request the provider of the general-purpose AI model concerned to provide the documentation"}
+{"id": "f10", "article_key": "AIA:art:92", "chunk_id": "AIA:art:92:1", "quote": "may conduct evaluations of the general-purpose AI model concerned"}
+{"id": "f10", "article_key": "AIA:art:93", "chunk_id": "AIA:art:93:1", "quote": "restrict the making available on the market, withdraw or recall the model"}
+{"id": "f11", "article_key": "AIA:art:20", "chunk_id": "AIA:art:20:1", "quote": "shall immediately take the necessary corrective actions to bring that system into conformity, to withdraw it, to disable it, or to recall it"}
+{"id": "f11", "article_key": "AIA:art:79", "chunk_id": "AIA:art:79:5", "quote": "does not take adequate corrective action within the period referred to in paragraph 2, the market surveillance authority shall take all appropriate provisional measures"}
+{"id": "f12", "article_key": "MDR:art:58", "chunk_id": "MDR:art:58:2", "quote": "The outgoing notified body shall withdraw the certificates it has issued for the device concerned on the date on which they become invalid"}
+{"id": "f12", "article_key": "MDR:art:46", "chunk_id": "MDR:art:46:9", "quote": "where a designation has been withdrawn, the certificates shall remain valid for a period of nine months"}
+{"id": "f13", "article_key": "AIA:art:78", "chunk_id": "AIA:art:78:1", "quote": "the intellectual property rights and confidential business information or trade secrets of a natural or legal person, including source code"}
+{"id": "f13", "article_key": "MDR:art:109", "chunk_id": "MDR:art:109:1", "quote": "commercially confidential information and trade secrets of a natural or legal person, including intellectual property rights"}
+{"id": "f14", "article_key": "AIA:art:95", "chunk_id": "AIA:art:95:3", "quote": "Codes of conduct may be drawn up by individual providers or deployers of AI systems or by organisations representing them or by both"}
+{"id": "f14", "article_key": "GDPR:art:40", "chunk_id": "GDPR:art:40:2", "quote": "Associations and other bodies representing categories of controllers or processors may prepare codes of conduct"}
+{"id": "f15", "article_key": "AIA:art:40", "chunk_id": "AIA:art:40:1", "quote": "shall be presumed to be in conformity with the requirements set out in Section 2 of this Chapter"}
+{"id": "f15", "article_key": "MDR:art:8", "chunk_id": "MDR:art:8:1", "quote": "shall be presumed to be in conformity with the requirements of this Regulation covered by those standards or parts thereof"}
+{"id": "f16", "article_key": "AIA:art:13", "chunk_id": "AIA:art:13:3", "quote": "the characteristics, capabilities and limitations of performance of the high-risk AI system"}
+{"id": "f16", "article_key": "MDR:anx:I", "chunk_id": "MDR:anx:I:s24:p1", "quote": "the performance characteristics of the device"}
+{"id": "f17", "article_key": "AIA:art:2", "chunk_id": "AIA:art:2:10", "quote": "does not apply to obligations of deployers who are natural persons using AI systems in the course of a purely personal non-professional activity"}
+{"id": "f17", "article_key": "GDPR:art:2", "chunk_id": "GDPR:art:2:2", "quote": "by a natural person in the course of a purely personal or household activity"}
+{"id": "f18", "article_key": "AIA:art:65", "chunk_id": "AIA:art:65:2", "quote": "The Board shall be composed of one representative per Member State"}
+{"id": "f18", "article_key": "GDPR:art:68", "chunk_id": "GDPR:art:68:3", "quote": "the head of one supervisory authority of each Member State and of the European Data Protection Supervisor, or their respective representatives"}
+{"id": "f19", "article_key": "GDPR:rct:32", "chunk_id": "GDPR:rct:32", "quote": "Silence, pre-ticked boxes or inactivity should not therefore constitute consent"}
+{"id": "f20", "article_key": "AIA:rct:103", "chunk_id": "AIA:rct:103", "quote": "provided against a price or otherwise monetised, including through the provision of technical support or other services"}
+{"id": "f21", "near_miss": true, "note": "European Health Data Space Regulation (2025/327), not indexed. AI Act Recital 68 only mentions the data space", "grep": ["data permit", "health data space", "2025/327"]}
+{"id": "f22", "near_miss": true, "note": "Data Governance Act (2022/868), not indexed. AI Act Recital 141 only cites its number", "grep": ["altruism", "2022/868"]}
+{"id": "f23", "near_miss": true, "note": "Machinery Regulation (2023/1230), not indexed. The AI Act lists the older Directive 2006/42/EC in Annex I and gives no date for the new Regulation", "grep": ["2023/1230", "2006/42", "machinery"]}
+{"id": "f24", "near_miss": true, "note": "The MDR refers to harmonised standards in general and names no edition of EN 62304", "grep": ["62304", "EN ISO"]}
+{"id": "f25", "near_miss": true, "note": "The MDR says where the list is published, not how many bodies are designated today", "grep": ["number of notified bodies", "list of notified bodies"]}
+{"id": "f26", "near_miss": true, "note": "National health insurance law; a CE mark gives no right to reimbursement and the acts do not cover it", "grep": ["reimburse", "health insur"]}
+{"id": "f27", "near_miss": true, "note": "WEEE Directive (2012/19), not indexed. The MDR covers the design for safe disposal, not take-back", "grep": ["2012/19", "recycl", "take-back", "electronic equipment"]}
+{"id": "f28", "near_miss": true, "note": "Blood Directive (2002/98), not indexed. The MDR excludes human blood (Art. 1(6)) and names no tests", "grep": ["2002/98", "donated", "transfusion", "infections"]}
+{"id": "f29", "near_miss": false, "note": "Swedish family benefits law, off topic", "grep": ["parental leave", "Sweden"]}
+{"id": "f30", "near_miss": false, "note": "German road traffic law, off topic", "grep": ["scooter", "Berlin"]}
