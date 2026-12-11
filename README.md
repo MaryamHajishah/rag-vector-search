@@ -1,5 +1,8 @@
 # rag-vector-search
 
+The project is being redesigned for production legal question answering: see [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+Decisions and their evidence are recorded in [`docs/decisions/`](docs/decisions/README.md).
+
 Question answering over three EU regulations (AI Act, GDPR, Medical Device Regulation). Each answer cites the
 chunks it used, or the system refuses. The focus is the retrieval layer: the same chunks are indexed in
 PostgreSQL + pgvector (exact, HNSW, IVFFlat) and in Qdrant, and vector, hybrid and reranked retrieval are each
