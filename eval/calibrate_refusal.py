@@ -9,12 +9,11 @@ accuracy wins, and among equal ones the widest gap (the midpoint farthest from a
 --questions PATH calibrates on the dev split of another question file. It always writes REFUSAL_THRESHOLD into .env.
 """
 import argparse
-import json
 import re
 from pathlib import Path
 
 from rvs.generate.answer import ROOT, search, settings, top_score
-from rvs.sealed import refuse_final
+from rvs.eval.schema import load_questions
 
 QUESTIONS = Path(__file__).parent / "questions.jsonl"
 ENV = ROOT / ".env"
@@ -45,8 +44,7 @@ def main() -> None:
     ap.add_argument("--final-exam", action="store_true", help="has no effect here: calibration never reads the final set")
     args = ap.parse_args()
     s = settings()
-    qs = [json.loads(line) for line in args.questions.open()]
-    refuse_final(qs, False)  # always: the sealed final set never chooses anything, not even with --final-exam (rules 11.8)
+    qs = load_questions(args.questions, final_exam=False, schema="v2")  # the sealed set never chooses anything, whatever the flag
     dev = [q for q in qs if q["verified"] and q["split"] == "dev"]
     scored = []
     for q in dev:

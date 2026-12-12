@@ -2,6 +2,7 @@
 import pytest
 
 from rvs.generate import answer as A
+from rvs.llm import client
 from rvs.stores.base import Hit
 
 CONTEXT = {"AIA:art:6:1", "AIA:art:6:2", "AIA:anx:III:p1"}
@@ -80,15 +81,17 @@ def gemini(monkeypatch):
 
     def generate_content(**kwargs):
         state["calls"] += 1
-        state["config"] = kwargs["config"]
+        state.update(kwargs)   # model, contents, config
         outcome = state["outcomes"].pop(0)
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
     monkeypatch.setattr("google.genai.Client", lambda **kw: SimpleNamespace(models=SimpleNamespace(
         generate_content=generate_content)))
-    monkeypatch.setattr(A.time, "sleep", state["sleeps"].append)
-    monkeypatch.setattr(A, "GEMINI_MIN_INTERVAL_S", {})   # no pacing sleeps in these tests
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(client.time, "sleep", state["sleeps"].append)
+    monkeypatch.setattr(client, "MIN_INTERVAL_S", {})   # no pacing sleeps in these tests
+    monkeypatch.setattr(client, "DEFAULT_INTERVAL_S", 0)
     state["ok"] = SimpleNamespace(text="ok", candidates=[SimpleNamespace(finish_reason=SimpleNamespace(value="STOP"))],
                                   usage_metadata=SimpleNamespace(prompt_token_count=10, candidates_token_count=2,
                                                                  thoughts_token_count=None))
@@ -97,7 +100,7 @@ def gemini(monkeypatch):
 
 def test_gemini_daily_quota_fails_at_once(gemini):
     gemini["outcomes"] = [quota_429("GenerateRequestsPerDayPerProjectPerModel-FreeTier")]
-    with pytest.raises(RuntimeError, match="daily free-tier quota used up, retry after midnight Pacific"):
+    with pytest.raises(client.DailyQuota, match="daily free-tier quota used up, run again after midnight Pacific"):
         A.call_gemini("system", "user", {"model": "gemini-3.6-flash"})
     assert gemini["calls"] == 1 and gemini["sleeps"] == []
 
@@ -105,8 +108,8 @@ def test_gemini_daily_quota_fails_at_once(gemini):
 def test_gemini_per_minute_quota_waits_and_retries(gemini):
     gemini["outcomes"] = [quota_429("GenerateRequestsPerMinutePerProjectPerModel-FreeTier"), gemini["ok"]]
     out = A.call_gemini("system", "user", {"model": "gemini-3.6-flash"})
-    assert gemini["calls"] == 2 and gemini["sleeps"] == [A.GEMINI_RETRY_WAITS_S[0]]
-    assert out == {"text": "ok", "tokens_in": 10, "tokens_out": 2, "stop_reason": "stop"}
+    assert gemini["calls"] == 2 and gemini["sleeps"] == [client.RETRY_WAITS_S[0]]
+    assert out == {"text": "ok", "tokens_in": 10, "tokens_out": 2, "stop_reason": "stop", "cached": False, "pause_ms": 0}
 
 
 def test_gemini_temperature_0_only_for_models_that_honor_it(gemini):
@@ -114,6 +117,33 @@ def test_gemini_temperature_0_only_for_models_that_honor_it(gemini):
         gemini["outcomes"] = [gemini["ok"]]
         A.call_gemini("system", "user", {"model": model})
         assert gemini["config"].temperature == temperature
+
+
+def test_gemini_gets_the_prompts_and_parameters_unchanged(gemini):
+    import judge
+    gemini["outcomes"] = [gemini["ok"]]
+    A.call_gemini("system", "user", {"model": "gemini-3.1-flash-lite"})
+    assert (gemini["model"], gemini["contents"]) == ("gemini-3.1-flash-lite", "user")
+    assert gemini["config"].model_dump(exclude_none=True) == {"system_instruction": "system", "temperature": 0}
+    gemini["ok"].text = '{"faithful": 1, "reason": "r"}'
+    gemini["outcomes"] = [gemini["ok"]]
+    judge.judge("Q", "C", "A", {"model": "gemini-3.6-flash"})
+    assert gemini["contents"] == "Question: Q\n\nContext:\nC\n\nAnswer:\nA"
+    assert gemini["config"].model_dump(exclude_none=True) == {
+        "system_instruction": judge.RUBRIC, "response_mime_type": "application/json", "response_json_schema": judge.SCHEMA}
+
+
+def test_answer_row_says_whether_it_is_cached_and_how_long_it_paused(fake):
+    reply = {"text": "It is [AIA:art:6:1].", "tokens_in": 1, "tokens_out": 1, "stop_reason": "stop"}
+    fake(score=0.9, llm=lambda *a: reply | {"cached": True, "pause_ms": 0.0})
+    r = A.answer("q")
+    assert r["cached"] and r["timings_ms"]["pause"] == 0
+    fake(score=0.9, llm=lambda *a: reply | {"cached": False, "pause_ms": 1500.0})
+    r = A.answer("q")
+    assert not r["cached"] and r["timings_ms"]["pause"] == 1500
+    fake(score=0.1)   # below the floor: no model call
+    r = A.answer("q")
+    assert not r["cached"] and r["timings_ms"]["pause"] == 0
 
 
 def test_parse_citations_accepts_a_label_before_the_id():
@@ -229,15 +259,14 @@ def test_cascade_asks_gemini_only_in_the_grey_zone(fake, monkeypatch):
 
 
 def test_gemini_calls_are_paced_and_counted(gemini, monkeypatch):
-    monkeypatch.setattr(A, "GEMINI_MIN_INTERVAL_S", {"m": 5})
+    monkeypatch.setattr(client, "MIN_INTERVAL_S", {"gemini m": 5})
     clock = iter([100.0, 100.0, 101.0, 106.0])   # (check, mark) for two calls: the second comes 1 s after the first
-    monkeypatch.setattr(A.time, "monotonic", lambda: next(clock))
-    monkeypatch.setattr(A, "_last_gemini_call", {})
-    before = A.GEMINI_CALLS["m"]
+    monkeypatch.setattr(client.time, "monotonic", lambda: next(clock))
+    before = client.CALLS["gemini m"]
     gemini["outcomes"] = [gemini["ok"], gemini["ok"]]
-    A.call_gemini("s", "u", {"model": "m"})
-    A.call_gemini("s", "u", {"model": "m"})
-    assert gemini["sleeps"] == [4.0] and A.GEMINI_CALLS["m"] - before == 2
+    assert A.call_gemini("s", "u", {"model": "m"})["pause_ms"] == 0
+    assert A.call_gemini("s", "u", {"model": "m"})["pause_ms"] == 4000   # reported, so the latency can leave it out
+    assert gemini["sleeps"] == [4.0] and client.CALLS["gemini m"] - before == 2
 
 
 def test_gemini_503_is_retried(gemini):
@@ -248,11 +277,11 @@ def test_gemini_503_is_retried(gemini):
     assert gemini["sleeps"] == [20] and gemini["calls"] == 2
 
 
-def test_gemini_503_on_every_try_raises_gemini_busy(gemini):
+def test_gemini_503_on_every_try_raises_provider_busy(gemini):
     from google.genai import errors
     busy = errors.ServerError(503, {"error": {"code": 503, "status": "UNAVAILABLE", "message": "high demand"}})
     gemini["outcomes"] = [busy] * 4
-    with pytest.raises(A.GeminiBusy, match="overloaded"):
+    with pytest.raises(client.ProviderBusy, match="overloaded"):
         A.call_gemini("s", "u", {"model": "gemini-3.6-flash"})
     assert gemini["calls"] == 4 and gemini["sleeps"] == [20, 40, 60]
 

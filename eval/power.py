@@ -4,41 +4,35 @@
 
 A gate passes when the observed rate k/n meets the target and the 95 % Wilson bound on the bad side meets the floor.
 For an assumed true rate, the number of hits k is binomial, so the probability of passing is the exact sum of the
-binomial probabilities of every k that passes. No model call, no question file, standard library only.
+binomial probabilities of every k that passes. No model call and no question file. The targets, the interval and the gate
+check come from eval/stats.py.
 
 Three true rates per gate: the target itself, halfway between the target and perfect, and the dev estimate of the
 current system (setup B of docs/decisions/0006) where protocol v2 measured the same quantity.
 """
-from math import comb, sqrt
-from statistics import NormalDist
+from math import comb
 
-Z95 = NormalDist().inv_cdf(0.975)   # two-sided 95 % interval
+from stats import GATES as TARGETS
+from stats import gate_passes, wilson
+
 WANTED = 0.8                        # pass probability asked for when the true rate is halfway to perfect
 N_MAX = 400                         # the search for the smallest n stops here
-# name, which side is good, target, floor, what n counts, dev estimate of setup B as (hits, n) or None.
+# gate, what n counts, dev estimate of setup B as (hits, n) or None.
 # B, dev (eval/results/s15b_choice.json): refused 10 of 10 unanswerable and 2 of 40 answerable, 33 of 40 labelled
 # correct. Groundedness was never labelled, so the hallucination and grounded rates have no dev estimate.
-GATES = [
-    ("Hallucination rate", "max", 0.05, 0.10, "answered questions", None),
-    ("Correct refusal rate", "min", 0.95, 0.85, "unanswerable questions", (10, 10)),
-    ("Wrong refusal rate", "max", 0.05, 0.12, "answerable questions", (2, 40)),
-    ("Fully correct rate", "min", 0.80, 0.70, "answerable questions", (33, 40)),
-    ("Grounded rate", "min", 0.90, 0.80, "correct or partly correct answers", None),
+UNITS = [
+    ("Hallucination rate", "answered questions", None),
+    ("Correct refusal rate", "unanswerable questions", (10, 10)),
+    ("Wrong refusal rate", "answerable questions", (2, 40)),
+    ("Fully correct rate", "answerable questions", (33, 40)),
+    ("Grounded rate", "correct or partly correct answers", None),
 ]
+GATES = [(name, *TARGETS[name], unit, dev) for name, unit, dev in UNITS]   # name, side, target, floor, unit, dev
 SPLITS = {"dev": (75, 35), "validation": (55, 25), "final": (120, 50)}   # planned (answerable, unanswerable)
 
 
-def wilson(k: int, n: int) -> tuple[float, float]:
-    """95 % Wilson score interval of k hits in n trials."""
-    p, z2 = k / n, Z95 ** 2
-    centre, half = p + z2 / (2 * n), Z95 * sqrt(p * (1 - p) / n + z2 / (4 * n * n))
-    return (0.0 if k == 0 else (centre - half) / (1 + z2 / n)), (1.0 if k == n else (centre + half) / (1 + z2 / n))
-
-
 def passes(gate: tuple, k: int, n: int) -> bool:
-    _, side, target, floor, *_ = gate
-    low, high = wilson(k, n)
-    return k / n <= target and high <= floor if side == "max" else k / n >= target and low >= floor
+    return gate_passes(gate[0], k, n)
 
 
 def pass_probability(gate: tuple, rate: float, n: int) -> float:

@@ -9,7 +9,8 @@ answers of the chosen setup, (4) the judge (gemini-3.6-flash) on its answered te
 eval/labels_v2.csv (20 judged answers, without the judge's verdicts). It prints "S15 DONE" when all is finished, or
 "S15 PAUSED: quota, run again after 09:00 Rome" when a daily quota stops a step (exit code 75 from that step), or
 "S15 PAUSED: Gemini overloaded (503), run again later" when Google keeps answering 503 (exit code 76).
-Test runs are read as aggregates only (rules 11.1).
+Test runs are read as aggregates only (rules 11.1). These runs are over (docs/decisions/0019): the test split is validation
+now, and answer_eval.py and judge.py stop on it without a logged look.
 """
 import argparse
 import csv
@@ -28,7 +29,7 @@ LABELS_V2 = EVAL / "labels_v2.csv"
 N_SPOT = 20
 QUOTA_EXIT = 75
 BUSY_EXIT = 76
-COMMON = ["--questions", str(QUESTIONS), "--no-labels", "--k", "10", "--prompt", "v2", "--floor", "0.6185",
+COMMON = ["--questions", str(QUESTIONS), "--k", "10", "--prompt", "v2", "--floor", "0.6185",
           "--citation", "inline"]
 # The three candidate setups: dev answers already made (qwen, Subplans 14 and 14b) or made here (Gemini), the test
 # answers file, and the answer_eval options that produce it.
@@ -163,7 +164,8 @@ def resume() -> None:
         print(f"== step 3: v2 test answers, {chosen} (aggregates only)")
         if setup["args"][1] == "ollama":
             subprocess.run(["make", "llm-up"], cwd=ROOT, check=True)
-        code = step(py + ["eval/answer_eval.py", *COMMON, *setup["args"], "--out", str(RESULTS / setup["test"])],
+        code = step(py + ["eval/answer_eval.py", *COMMON, *setup["args"], "--split", "validation", "--out",
+                          str(RESULTS / setup["test"])],
                     ROOT / "logs" / "s15" / f"test_{chosen}.log")
         if code in (QUOTA_EXIT, BUSY_EXIT):
             paused(code)

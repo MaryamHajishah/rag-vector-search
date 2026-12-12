@@ -2,13 +2,13 @@
 import csv
 import importlib.util
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
+from rvs.llm.client import DailyQuota, ProviderBusy
+
 EVAL = Path(__file__).parents[1] / "eval"
-sys.path.insert(0, str(EVAL))  # the eval scripts import each other by module name
 
 
 def load(name: str):
@@ -78,7 +78,7 @@ def test_judge_answers_mode_skips_refused_and_resumes(tmp_path, monkeypatch):
     monkeypatch.setattr(JG, "call_gemini", fake)
     out = tmp_path / "v.jsonl"
     answered = [r for r in ANSWERS if not r["refused"]]  # q1, q2, q9
-    outcomes[:] = [{"faithful": 1, "reason": "ok"}, RuntimeError("daily free-tier quota used up")]
+    outcomes[:] = [{"faithful": 1, "reason": "ok"}, DailyQuota("daily free-tier quota used up")]
     with pytest.raises(SystemExit):
         JG.judge_answers(ANSWERS, CHUNKS, {"model": "judge"}, out)
     assert len(prompts) == 2 and [json.loads(l)["id"] for l in out.read_text().splitlines()] == ["q1"]
@@ -122,13 +122,13 @@ def test_answer_eval_stops_on_the_gemini_daily_quota_and_resumes(tmp_path, monke
 
     def run(q, s):
         if q["id"] == "q2":
-            raise RuntimeError("Gemini x: daily free-tier quota used up, retry after midnight Pacific (09:00 Rome)")
+            raise DailyQuota("gemini x: daily free-tier quota used up")
         return {"id": q["id"], **s}
     monkeypatch.setattr(AE, "run", run)
     questions = [{"id": "q1"}, {"id": "q2"}, {"id": "q3"}]
     with pytest.raises(SystemExit) as stop:
         AE.run_saved(questions, s, out)
-    assert stop.value.code == AE.QUOTA_EXIT
+    assert stop.value.code == DailyQuota.code
     assert [json.loads(line)["id"] for line in out.open()] == ["q1"]   # no call after the quota error
     monkeypatch.setattr(AE, "run", lambda q, s: {"id": q["id"], **s})   # after the reset: q2 and q3 are answered
     assert [r["id"] for r in AE.run_saved(questions, s, out)] == ["q1", "q2", "q3"]
@@ -153,15 +153,14 @@ def test_judge_stops_on_the_daily_quota(tmp_path, monkeypatch):
     out = tmp_path / "v.jsonl"
 
     def quota(*a, **k):
-        raise RuntimeError("Gemini j: daily free-tier quota used up, retry after midnight Pacific (09:00 Rome)")
+        raise DailyQuota("gemini j: daily free-tier quota used up")
     monkeypatch.setattr(JG, "judge", quota)
     with pytest.raises(SystemExit) as stop:
         JG.judge_answers(ANSWERS, CHUNKS, {"model": "judge"}, out)
-    assert stop.value.code == JG.QUOTA_EXIT and out.read_text() == ""
+    assert stop.value.code == DailyQuota.code and out.read_text() == ""
 
 
-def test_gemini_busy_pauses_answers_and_judge(tmp_path, monkeypatch):
-    from rvs.generate.answer import BUSY_EXIT, GeminiBusy
+def test_busy_provider_pauses_answers_and_judge(tmp_path, monkeypatch):
     s = {"provider": "gemini", "model": "m", "store": "pgvector", "index": "hnsw", "strategy": "legal_unit",
          "mode": "article", "threshold": "0.6185", "k": 10, "prompt": "v2", "refusal": "inline", "citation": "inline",
          "grey_high": 0.67, "expand": "off", "expand_top": 10}
@@ -169,19 +168,19 @@ def test_gemini_busy_pauses_answers_and_judge(tmp_path, monkeypatch):
 
     def run(q, s):
         if q["id"] == "q2":
-            raise GeminiBusy("Gemini m: overloaded (503) after 4 tries, run again later")
+            raise ProviderBusy("gemini m: overloaded (503) after 4 tries, run again later")
         return {"id": q["id"], **s}
     monkeypatch.setattr(AE, "run", run)
     with pytest.raises(SystemExit) as stop:
         AE.run_saved([{"id": "q1"}, {"id": "q2"}, {"id": "q3"}], s, out)
-    assert stop.value.code == BUSY_EXIT and [json.loads(line)["id"] for line in out.open()] == ["q1"]
+    assert stop.value.code == ProviderBusy.code and [json.loads(line)["id"] for line in out.open()] == ["q1"]
 
     def busy(*a, **k):
-        raise GeminiBusy("Gemini j: overloaded (503) after 4 tries, run again later")
+        raise ProviderBusy("gemini j: overloaded (503) after 4 tries, run again later")
     monkeypatch.setattr(JG, "judge", busy)
     with pytest.raises(SystemExit) as stop:
         JG.judge_answers(ANSWERS, CHUNKS, {"model": "judge"}, tmp_path / "v.jsonl")
-    assert stop.value.code == BUSY_EXIT
+    assert stop.value.code == ProviderBusy.code
 
 
 def test_s15_pause_messages(capsys):

@@ -14,7 +14,7 @@ ROWS = [{"id": "q01", "split": "dev", "verified": True, "question": "a", "expect
         {"id": "f01", "split": "final", "verified": False, "question": "b", "expected_articles": []}]
 # script, its arguments besides the file, and the step that must not be reached without the flag
 SCRIPTS = [("run_eval", ["--store", "pgvector", "--strategy", "legal_unit", "--questions"], "open_store"),
-           ("answer_eval", ["--no-labels", "--out", "unused.jsonl", "--questions"], "load_chunks"),
+           ("answer_eval", ["--out", "unused.jsonl", "--questions"], "load_chunks"),
            ("judge", ["--out", "unused.jsonl", "--answers"], "judge_answers_file")]
 
 
@@ -46,7 +46,7 @@ def test_scripts_refuse_final_questions_unless_asked(name, argv, step, tmp_path,
     module = load(name)
     monkeypatch.setattr(module, step, reached)
     sealed, normal = tmp_path / "sealed.jsonl", tmp_path / "normal.jsonl"
-    sealed.write_text("".join(json.dumps(r) + "\n" for r in ROWS))
+    sealed.write_text("".join(json.dumps(r | {"verified": True}) + "\n" for r in ROWS))
     normal.write_text(json.dumps(ROWS[0]) + "\n")
     for path, flag, expected in ((sealed, [], SystemExit), (sealed, ["--final-exam"], Reached), (normal, [], Reached)):
         monkeypatch.setattr(sys, "argv", [name, *argv, str(path), *flag])

@@ -10,7 +10,7 @@ numpy>=1.26
 psycopg[binary]>=3.1
 pgvector>=0.3
 qdrant-client>=1.20,<1.21   # 1.20.x to match the pinned server qdrant/qdrant:v1.20.2
-httpx>=0.27            # Ollama /api/chat
+httpx>=0.27            # Ollama, Groq, Cohere and Mistral (src/rvs/llm/providers.py)
 google-genai>=2.0      # Gemini API: optional generator (LLM_PROVIDER=gemini) and the judge; tested with 2.33
 python-dotenv>=1.0
 pyyaml>=6.0            # eval/thresholds.yaml for the CI retrieval gate

@@ -1,0 +1,118 @@
+{
+ "run_id": "20261212T132710Z-regression-dev",
+ "script": "regression",
+ "setup": "A: gemini-3.1-flash-lite, article, k 10, prompt v2, refusal inline, context off",
+ "status": "complete",
+ "started_utc": "2026-12-12T13:27:10+00:00",
+ "ended_utc": "2026-12-12T13:27:10+00:00",
+ "git": {
+  "sha": "86025e84fa02676b7d64bb3678270bf42113895d",
+  "dirty": true
+ },
+ "protocol": "v2",
+ "dataset": {
+  "file": "eval/questions_v2.jsonl",
+  "version": "v2",
+  "schema": "v2",
+  "sha256": "f7b2b602f6301e09a66ecb366e091734b6accd4f70a1be48c8df2300e1430868",
+  "split": "dev",
+  "answerable": 40,
+  "unanswerable": 10
+ },
+ "models": {
+  "generator": "gemini gemini-3.1-flash-lite",
+  "embedding": "BAAI/bge-base-en-v1.5"
+ },
+ "config": {
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "store": "pgvector",
+  "index": "hnsw",
+  "strategy": "legal_unit",
+  "mode": "article",
+  "threshold": "0.6185",
+  "k": 10,
+  "prompt": "v2",
+  "refusal": "inline",
+  "citation": "inline",
+  "grey_high": 0.67,
+  "expand": "off",
+  "expand_top": 10,
+  "model_calls": "none, stored rows"
+ },
+ "metrics": {
+  "citation_correctness": {
+   "k": 32,
+   "n": 39,
+   "value": 0.8205128205128205,
+   "low": 0.6733195433811838,
+   "high": 0.9102273452678089,
+   "text": "0.821 (32/39) [0.67, 0.91]"
+  },
+  "citation_correctness_strict": {
+   "k": 32,
+   "n": 39,
+   "value": 0.8205128205128205,
+   "low": 0.6733195433811838,
+   "high": 0.9102273452678089,
+   "text": "0.821 (32/39) [0.67, 0.91]"
+  },
+  "refusal_accuracy": {
+   "k": 10,
+   "n": 10,
+   "value": 1.0,
+   "low": 0.7224672001371109,
+   "high": 1.0,
+   "text": "1.000 (10/10) [0.72, 1.00]"
+  },
+  "false_refusal_rate": {
+   "k": 1,
+   "n": 40,
+   "value": 0.025,
+   "low": 0.004426831502681392,
+   "high": 0.12881368963474088,
+   "text": "0.025 (1/40) [0.00, 0.13]"
+  },
+  "partial_answer_rate": {
+   "k": 23,
+   "n": 39,
+   "value": 0.5897435897435898,
+   "low": 0.4341862288289697,
+   "high": 0.7292068999927483,
+   "text": "0.590 (23/39) [0.43, 0.73]"
+  },
+  "answered_without_citation": {
+   "k": 0,
+   "n": 39,
+   "value": 0.0,
+   "low": 0.0,
+   "high": 0.08966685370757138,
+   "text": "0.000 (0/39) [0.00, 0.09]"
+  },
+  "context_recall": {
+   "n": 40,
+   "mean": 0.9125,
+   "low": 0.8125,
+   "high": 0.9875,
+   "text": "0.912 (n 40) [0.81, 0.99]"
+  },
+  "fully_correct": {
+   "k": 20,
+   "n": 40,
+   "value": 0.5,
+   "low": 0.35199526933465386,
+   "high": 0.6480047306653461,
+   "text": "0.500 (20/40) [0.35, 0.65]"
+  }
+ },
+ "outcomes": {
+  "file": "eval/results/answers_v2_dev_gemini.jsonl",
+  "sha256": "58cc2dc40597fae5a1c41aafddd1328576724324b004bdf6dc44e4ac63279bf9",
+  "rows": 50
+ },
+ "llm": {
+  "calls": {},
+  "cache_hits": {},
+  "rate_limited": {}
+ }
+}

@@ -1,0 +1,122 @@
+# Model providers
+
+Free-tier limits, data use and error signals of the providers in `src/rvs/llm/`. Read and measured on 12 Dec 2026 unless
+a line gives another date. Only free tiers are used (record 0016). Which provider does what: record 0021.
+
+| Provider | Adapter | Live call on 12 Dec 2026 (`make llm-check`) |
+|---|---|---|
+| Gemini | `google-genai` | works, `gemini-3.1-flash-lite` |
+| Groq | `httpx`, OpenAI chat format | works, `openai/gpt-oss-120b` |
+| Cohere | `httpx`, chat API v2 | works, `command-a-03-2025` |
+| Mistral | `httpx`, OpenAI chat format | refused, HTTP 402: no API use without a subscription |
+| Ollama | `httpx`, local | not part of the check; runs on the laptop, no limits |
+
+## Gemini
+
+| Model | Requests per minute | Requests per day | Spacing in the code |
+|---|---|---|---|
+| `gemini-3.1-flash-lite` | 15 | not recorded | 5 s |
+| `gemini-3.6-flash` | 5 | 20 | 13 s |
+
+- Google's documentation does not list these numbers; it refers to AI Studio, which needs a login. The numbers above were
+  read there by the project owner on 9 Dec 2026.
+- Limits apply per project, not per key. The daily quota resets at midnight Pacific time (09:00 in Rome).
+- A 429 names the quota it comes from. A `quotaId` with `PerDay` is the daily quota.
+- Content sent on the free tier is used to improve Google's products (read on the pricing page for `gemini-3.6-flash`).
+- `gemini-3.1-flash-lite`, the generator, can be shut down from 7 May 2027. Google names `gemini-3.5-flash-lite` as the
+  replacement. No date is announced for `gemini-3.6-flash`.
+
+Sources: https://aistudio.google.com/docs/rate-limits, https://aistudio.google.com/docs/pricing,
+https://aistudio.google.com/docs/deprecations.
+
+## Groq
+
+| Model | Requests per minute | Requests per day | Tokens per minute | Tokens per day | Spacing in the code |
+|---|---|---|---|---|---|
+| `openai/gpt-oss-120b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
+| `openai/gpt-oss-20b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
+| `qwen/qwen3.8-27b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
+
+The response headers of `openai/gpt-oss-20b` confirm 1,000 requests per day and 8,000 tokens per minute.
+
+The token limit is the one that matters here:
+
+- A single request above 8,000 tokens is refused with HTTP 413 ("Request too large"). Retrying does not help, so the run
+  stops with the message.
+- Of the 44 dev questions that setup B (record 0006) sent to the generator, 18 had a prompt of more than 8,000 tokens, up
+  to 12,165, as counted by Gemini. A model on Groq cannot read those contexts in one request.
+- The 44 prompts together have 314,042 tokens. That is more than one day of the token limit for a single model.
+- The 3 s spacing only respects the requests per minute. With long prompts the token limit answers 429 and the retry after
+  20 s succeeds (measured with two requests of 4,486 tokens).
+
+How a 429 is sorted: `x-ratelimit-remaining-requests` counts requests per day, so 0 is a daily limit. Tokens per day have
+no header. A `retry-after` above 60 s or the words "per day" in the error text count as a daily limit; everything else
+is per minute. The per-minute case was measured. The daily case follows the header documentation and has not been seen.
+
+Preview models such as `qwen/qwen3.8-27b` can be withdrawn at short notice. JSON schema output works on all
+three models (one call each). Data use was not checked.
+
+Sources: https://console.groq.com/docs/rate-limits, https://console.groq.com/docs/models,
+https://console.groq.com/docs/structured-outputs, https://console.groq.com/docs/errors.
+
+## Cohere
+
+| Limit of a trial key | Value | Spacing in the code |
+|---|---|---|
+| Chat requests per minute, Command A | 20 | 4 s |
+| API calls per month | 1,000 | |
+| Tokens per minute | 100,000 (named in an example error text only) | |
+
+- Trial keys are free and "are not permitted to be used for production or commercial purposes" (pricing page). In this
+  project the key is for annotating evaluation questions. The question-answering service does not use it.
+- The model is `command-a-03-2025` (Command A), with a context of 256,000 tokens and up to 8,000 tokens of output. No
+  shutdown date is listed.
+- JSON output with a schema: `response_format` with `type: json_object` and the schema in `json_schema`. One guide calls
+  the field `schema`. With `json_schema`, a live reply used a key that only the schema named. The top level must be an
+  object, and every object needs at least one required field.
+- The token counts in the code are `usage.tokens`. They include a prompt that Cohere adds itself, about 600 tokens on a
+  one-line request.
+- The documentation names no rate-limit header and shows no error text for the monthly limit. The adapter takes a 429 as
+  monthly when its text mentions a month, and stops with exit code 75. This has not been seen live. If the text says
+  something else, the run stops with exit code 76 after the retries.
+- Data use: for trial keys Cohere refers to its terms of use and privacy policy, which were not read. The dashboard has a
+  switch against training on prompts ("Data Controls").
+
+Sources: https://docs.cohere.com/docs/rate-limits, https://docs.cohere.com/reference/chat,
+https://docs.cohere.com/docs/structured-outputs, https://docs.cohere.com/docs/models,
+https://docs.cohere.com/reference/errors, https://cohere.com/pricing, https://cohere.com/data-usage-policy.
+
+## Mistral
+
+- The documentation says that the free mode includes "no API usage". Calls with a free-mode key return HTTP 402, code
+  2314, until pay-as-you-go or a paid plan is enabled.
+- This is what happens here: the key lists the models, and a chat request to `mistral-small-2603` or `ministral-3b-2512`
+  returns 402 ("You need a subscription to access this API"). The header shows a limit of 0 requests per minute.
+- The numbers for paid plans are shown in the admin panel only, which needs a login.
+- The adapter is tested with fake responses. No live call has succeeded, so its JSON schema format is unconfirmed: the
+  documentation calls the field `schema_definition`, the code sends `schema` as in the OpenAI format.
+
+Sources: https://docs.mistral.ai/deployment/laplateforme/tier/, https://docs.mistral.ai/admin/billing-usage/subscriptions,
+https://docs.mistral.ai/api/endpoint/chat.
+
+## Considered and not used
+
+| Provider | What its documentation says | Why not |
+|---|---|---|
+| Cerebras | API access needs a payment method; the 5 USD of credit expires after 30 days | billing is never enabled (record 0016) |
+| OpenRouter | free models: 20 requests per minute, 50 per day, no token limit documented | the project owner decided against it, 12 Dec 2026 |
+| NVIDIA (build.nvidia.com) | not read | possible fallback, no adapter built (record 0021) |
+
+Sources: https://inference-docs.cerebras.ai/support/rate-limits, https://openrouter.ai/docs/api-reference/limits.
+
+## What the harness does with a failure
+
+| Signal | Action |
+|---|---|
+| 429, per minute | retry after 20, 40 and 60 s; then stop with exit code 76 |
+| 503 | the same |
+| 429, per day or per month | stop at once with exit code 75 |
+| any other error | stop with the provider's message |
+
+After exit code 75 or 76 the finished rows are saved, and the same command continues later. Replies are cached in
+`cache/llm/` (not in the repository), so a repeated request costs no quota. The API does not use the cache.

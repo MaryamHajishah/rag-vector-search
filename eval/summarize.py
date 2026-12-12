@@ -4,8 +4,10 @@ overlap@10 vs exact: share of the exact run's top 10 (same strategy, mode and fi
 returns, averaged over its questions; 1.0 for exact. It judges the index; recall@5 is label-based
 and can rise by chance when an index returns less similar chunks.
 
+--split chooses the runs: dev (default), validation (runs made as a logged look), or all: the runs of 28 Nov to 1 Dec
+2026, which scored every split together and are the source of the tables in RESULTS.md.
 --questions PATH shows the runs of that question file only (default: the v1 file). For another file it also prints the
-scores per split, the test split once more without the v1 questions, the share of recitals in the top 5, and the
+scores per split, with --split all the test split once more without the v1 questions, the share of recitals in the top 5, and the
 recall ceilings of runs made with --top-k 50 (the recall a perfect reordering of the top k could reach).
 """
 import argparse
@@ -59,6 +61,8 @@ def split_table(rows: list[dict], questions: list[dict], v1_ids: set[str]) -> st
             articles[c["chunk_id"]] = c["articles"]
         by_id = {p["id"]: p for p in r["per_question"]}
         for name, qs in groups(questions, v1_ids).items():
+            if not qs or not all(q["id"] in by_id for q in qs):   # the run scored another split
+                continue
             ps = [(q["expected_articles"], by_id[q["id"]]) for q in qs]
             n = len(ps)
             cells = [f"{r['store']} {r['index']}", f"{r['mode']} (top {r['top_k']})", name, str(n),
@@ -74,9 +78,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", type=Path, default=RUNS)
     ap.add_argument("--questions", type=Path, default=QUESTIONS)
+    ap.add_argument("--split", choices=("dev", "validation", "all"), default="dev")
     args = ap.parse_args()
     runs = [r for r in map(json.loads, args.runs.open())
-            if r.get("questions_file", QUESTIONS.name) == args.questions.name]
+            if r.get("questions_file", QUESTIONS.name) == args.questions.name and r.get("split", "all") == args.split]
+    if not runs:
+        raise SystemExit(f"no {args.split} runs of {args.questions.name} in {args.runs}")
     latest = {key(r): r for r in runs}  # later lines win
     exact = {(r["strategy"], r["mode"], r.get("regulation_filter")): r for r in latest.values() if r["index"] == "exact"}
     rows = sorted(latest.values(), key=lambda r: (r["strategy"] != "legal_unit", r.get("regulation_filter") or "",

@@ -27,3 +27,4 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0018](0018-evaluation-first-redesign.md) | Evaluation-first redesign: production legal Q&A, ten phases with a gate each | accepted | 2026-12-10 |
 | [0019](0019-pause-refusal-experiment-stop-gemini-judges.md) | Pause the refusal experiment on new near-miss questions; stop the Gemini judge runs | accepted | 2026-12-10 |
 | [0020](0020-evaluation-protocol-v3.md) | Evaluation protocol v3: answer typology, paragraph gold, sizes from a power calculation, look budget | accepted | 2026-12-11 |
+| [0021](0021-model-providers.md) | Model providers: Gemini generator, Groq gpt-oss-120b judge, Cohere Command A second annotator | proposed | 2026-12-12 |

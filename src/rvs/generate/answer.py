@@ -11,6 +11,8 @@ PROMPT_VERSION v3 (v2 + cite the article, recitals last in the context, Subplan 
 each retrieved hit is replaced by all chunks of its article, recital or annex section, Subplan 15b), CONTEXT_EXPAND_TOP
 (with unit: only the first N hits are expanded, the rest stay single chunks; default 10 = all), CITATION_PASS (inline |
 posthoc: a second call re-attaches passage ids to the finished answer, after arXiv 2509.21557), LLM_PROVIDER (ollama | gemini), OLLAMA_URL, OLLAMA_MODEL, GEMINI_MODEL (key: GEMINI_API_KEY).
+The models are called through rvs.llm.client (spacing, retries, pauses); replies are cached only when an eval script
+asks for it, and the result then has `cached` true. timings_ms.pause is the spacing wait inside `generate` and `total`.
 Every call appends one JSON line to logs/queries.jsonl (question cut to 80 characters).
 """
 import argparse
@@ -28,10 +30,9 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT / ".env")  # before the store modules read PG_DSN and QDRANT_URL
 
-import httpx  # noqa: E402
-
 from rvs.ingest.embed import model as embedder  # noqa: E402
 from rvs.ingest.embed import MODELS  # noqa: E402
+from rvs.llm.client import Paused, complete  # noqa: E402
 from rvs.retrieve import bm25  # noqa: E402
 from rvs.retrieve.hybrid import retrieve, store_model  # noqa: E402
 from rvs.stores.base import Hit  # noqa: E402
@@ -46,23 +47,7 @@ OLLAMA_OPTIONS = {"temperature": 0,     # greedy decoding: same input, same answ
                   "num_ctx": 8192,      # 10 articles of up to 512 tokens + rules + question fit; the default may be smaller
                   "num_predict": 512,   # cap on answer tokens; answers are asked to be at most five sentences
                   "num_gpu": 0}         # CPU only (rules 11.7): otherwise Ollama tries the 2 GB MX250 through Vulkan
-GEMINI_RETRY_WAITS_S = (20, 40, 60)  # free tier: on a 429 wait and retry, at most 3 times (per-minute limits reset in 60 s)
-GEMINI_TIMEOUT_MS = 180_000
 GEMINI_TEMPERATURE_0 = {"gemini-3.1-flash-lite"}  # models from before Google's deprecation: temperature 0 is sent
-# Free-tier pacing (Subplan 15, quota read in AI Studio 9 Dec): at most 15 requests a minute for flash-lite, 5 for
-# 3.6-flash, so calls to one model are spaced at least this many seconds apart and the per-minute limit is never hit.
-GEMINI_MIN_INTERVAL_S = {"gemini-3.1-flash-lite": 5, "gemini-3.6-flash": 13}
-BUSY_EXIT = 76   # exit code of the eval scripts when Gemini stays overloaded (503) after all retries
-
-
-class GeminiBusy(RuntimeError):
-    """Gemini answered 503 ("high demand") to every retry: temporary, the run can resume later."""
-
-
-GEMINI_429 = collections.Counter()     # per-minute 429s per model (Subplan 15b: longer contexts, more tokens a minute)
-GEMINI_CALLS = collections.Counter()   # requests sent per model in this process (printed by the eval scripts)
-_last_gemini_call: dict[str, float] = {}
-GEMINI_BLOCKED = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"}  # finish reasons that mean the API refused
 # USD per (input token, output token). Gemini runs on the free tier, so its calls cost nothing.
 PRICES = {"ollama": (0.0, 0.0), "gemini": (0.0, 0.0)}
 
@@ -286,71 +271,16 @@ def sufficiency(question: str, hits, s: dict) -> tuple[str, dict]:
 
 
 def call_ollama(system: str, user: str, s: dict, options: dict | None = None) -> dict:
-    r = httpx.post(f"{os.environ.get('OLLAMA_URL', 'http://localhost:11434')}/api/chat", timeout=600, json={
-        "model": s["model"], "stream": False, "options": OLLAMA_OPTIONS | (options or {}),
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
-    r.raise_for_status()
-    d = r.json()
-    return {"text": d["message"]["content"], "tokens_in": d.get("prompt_eval_count", 0),
-            "tokens_out": d.get("eval_count", 0), "stop_reason": d.get("done_reason")}
-
-
-def daily_quota(error_json) -> bool:
-    """True when a 429's QuotaFailure names a per-day quota (quotaId like GenerateRequestsPerDayPerProjectPerModel-
-    FreeTier: 20 requests a day for gemini-3.6-flash). Per-minute quotas reset within 60 s and keep the retries."""
-    details = error_json.get("error", {}).get("details", []) if isinstance(error_json, dict) else []
-    return any("PerDay" in v.get("quotaId", "") for d in details for v in d.get("violations", []))
+    return complete("ollama", s["model"], system, user, {"options": OLLAMA_OPTIONS | (options or {})})
 
 
 def call_gemini(system: str, user: str, s: dict, schema: dict | None = None, options: dict | None = None) -> dict:
-    """Gemini API (google-genai). No temperature, except for models in GEMINI_TEMPERATURE_0: from Gemini 3.6 Flash /
-    3.5 Flash-Lite on, Google deprecates it, the API ignores it, and later models reject it. With `schema` (a JSON
-    Schema) the reply is JSON of that shape."""
-    from google import genai
-    from google.genai import errors, types
-    if not s["model"]:
-        raise SystemExit("set GEMINI_MODEL in .env")
-    extra = {"response_mime_type": "application/json", "response_json_schema": schema} if schema else {}
+    """No temperature, except for models in GEMINI_TEMPERATURE_0: from Gemini 3.6 Flash / 3.5 Flash-Lite on, Google
+    deprecates it, the API ignores it, and later models reject it. With `schema` (a JSON Schema) the reply is JSON."""
+    params = {"schema": schema} if schema else {}
     if s["model"] in GEMINI_TEMPERATURE_0:
-        extra["temperature"] = 0
-    # Key from GEMINI_API_KEY; the SDK itself does not retry. Without a timeout a stuck request waits forever
-    # (gemini-3.8-flash hung 18 min); after 180 s it fails instead.
-    client = genai.Client(http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))
-    for attempt in range(len(GEMINI_RETRY_WAITS_S) + 1):
-        wait = GEMINI_MIN_INTERVAL_S.get(s["model"], 0) - (time.monotonic() - _last_gemini_call.get(s["model"], -1e9))
-        if wait > 0:
-            time.sleep(wait)
-        _last_gemini_call[s["model"]] = time.monotonic()
-        GEMINI_CALLS[s["model"]] += 1
-        try:
-            r = client.models.generate_content(model=s["model"], contents=user,
-                                               config=types.GenerateContentConfig(system_instruction=system, **extra))
-            break
-        except errors.ClientError as e:
-            if e.code == 429 and daily_quota(e.details):  # retrying within a minute cannot help
-                raise RuntimeError(f"Gemini {s['model']}: daily free-tier quota used up, retry after midnight "
-                                   "Pacific (09:00 Rome)") from e
-            if e.code != 429 or attempt == len(GEMINI_RETRY_WAITS_S):
-                raise
-            GEMINI_429[s["model"]] += 1
-            logging.getLogger(__name__).warning("Gemini 429 (rate limit), retry %d in %d s",
-                                                attempt + 1, GEMINI_RETRY_WAITS_S[attempt])
-            time.sleep(GEMINI_RETRY_WAITS_S[attempt])
-        except errors.ServerError as e:  # 503 "high demand" (seen 10 Dec): temporary, retried like a per-minute 429
-            if e.code != 503:
-                raise
-            if attempt == len(GEMINI_RETRY_WAITS_S):
-                raise GeminiBusy(f"Gemini {s['model']}: overloaded (503) after {attempt + 1} tries, run again "
-                                 "later") from e
-            logging.getLogger(__name__).warning("Gemini 503 (overloaded), retry %d in %d s",
-                                                attempt + 1, GEMINI_RETRY_WAITS_S[attempt])
-            time.sleep(GEMINI_RETRY_WAITS_S[attempt])
-    finish = r.candidates[0].finish_reason if r.candidates else None
-    finish = finish.value if finish else "BLOCKED"  # no candidate: the prompt itself was blocked
-    u = r.usage_metadata
-    return {"text": r.text or "", "tokens_in": u.prompt_token_count or 0,
-            "tokens_out": (u.candidates_token_count or 0) + (u.thoughts_token_count or 0),  # thinking is billed as output
-            "stop_reason": "refusal" if finish in GEMINI_BLOCKED | {"BLOCKED"} else finish.lower()}
+        params["temperature"] = 0
+    return complete("gemini", s["model"], system, user, params)
 
 
 PROVIDERS = {"ollama": call_ollama, "gemini": call_gemini}
@@ -386,12 +316,13 @@ def answer(question: str) -> dict:
     if s["prompt"] == "v3":
         hits = articles_first(hits)
     citations, invalid, reason, label, retried = [], [], None, None, False
-    tokens = [0, 0]
+    tokens, replies = [0, 0], []
 
     def call(system: str, user: str) -> dict:
         r = PROVIDERS[s["provider"]](system, user, s)
         tokens[0] += r["tokens_in"]
         tokens[1] += r["tokens_out"]
+        replies.append(r)
         return r
 
     if top < float(s["threshold"]):
@@ -402,6 +333,7 @@ def answer(question: str) -> dict:
         if s["refusal"] == "check" or (s["refusal"] == "cascade" and top < s["grey_high"]):
             t = time.perf_counter()
             label, check = sufficiency(question, hits, s)
+            replies.append(check)
             ms["check"] = 1000 * (time.perf_counter() - t)
             if s["refusal"] == "check":  # Gemini's tokens are not the answer model's
                 tokens[0] += check["tokens_in"]
@@ -434,12 +366,14 @@ def answer(question: str) -> dict:
             if new:  # keep the inline version when the second pass cites nothing
                 out, citations, invalid = cited, new, bad
     ms["total"] = 1000 * (time.perf_counter() - start)
+    ms["pause"] = sum(r.get("pause_ms", 0.0) for r in replies)
     timings = {k: (round(ms[k], 1) if k in ms else None)
-               for k in ("embed", "search", "keyword", "rerank", "check", "generate", "posthoc", "total")}
+               for k in ("embed", "search", "keyword", "rerank", "check", "generate", "posthoc", "total", "pause")}
     result = {"answer": REFUSAL if reason else out["text"].strip(), "citations": citations,
               "invalid_citations": invalid, "refused": reason is not None, "refusal_reason": reason,
               "partial": reason is None and bool(PARTIAL.search(out["text"])), "sufficiency": label,
-              "citation_retry": retried, "top_score": round(top, 4), "context": [h.chunk_id for h in hits],
+              "citation_retry": retried, "cached": any(r.get("cached", False) for r in replies),
+              "top_score": round(top, 4), "context": [h.chunk_id for h in hits],
               "timings_ms": timings, "tokens_in": tokens[0], "tokens_out": tokens[1],
               "cost_usd": cost(s["provider"], tokens[0], tokens[1])}
     log_query({"ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "question_80": question[:80],
@@ -452,7 +386,11 @@ def answer(question: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("question")
-    r = answer(ap.parse_args().question)
+    try:
+        r = answer(ap.parse_args().question)
+    except Paused as e:
+        print(e)
+        raise SystemExit(e.code)
     print(r["answer"])
     print(f"\ncitations: {r['citations']}" + (f" | dropped (not in context): {r['invalid_citations']}"
                                             if r["invalid_citations"] else ""))

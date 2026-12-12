@@ -18,6 +18,9 @@ measured (recall@5, MRR, p50/p95 latency). Everything runs on a laptop CPU. The 
 
 ## Run
 
+The eval scripts score the dev split. Validation needs `--look N`, with look N logged in `docs/LOOKS.md` first; the final
+split needs `--final-exam`.
+
 In order:
 
     python3 -m venv .venv && . .venv/bin/activate
@@ -27,17 +30,18 @@ In order:
     make up                            # Postgres + pgvector, Qdrant
     make download chunk embed index    # corpus, chunks, embeddings, all indexes
     make sync                          # after the chunks change: update both stores in place
-    make eval-grid                     # retrieval runs (make eval-baseline: vector mode only)
+    make eval-grid                     # retrieval runs on dev (make eval-baseline: vector mode only)
     python eval/summarize.py           # the retrieval table
     make llm-up                        # native Ollama (~/.local/bin/ollama) with qwen2.5:3b
     python eval/calibrate_refusal.py   # writes REFUSAL_THRESHOLD into .env (dev split)
     python -m rvs.generate.answer "When is an AI system considered high-risk?"
-    python eval/answer_eval.py         # citations and refusals on the test split
-    python eval/judge.py               # needs GEMINI_API_KEY and JUDGE_MODEL in .env
-    make compare                       # the generator comparison table
+    python eval/answer_eval.py --out eval/results/answers_dev.jsonl   # citations and refusals on dev
+    python eval/judge.py --answers eval/results/answers_dev.jsonl --out eval/results/judge_dev.jsonl   # JUDGE_MODEL in .env
     make llm-down                      # before any latency run
     make eval-cv                       # short rerun of the main retrieval rows
     make ci-local                      # the CI retrieval gate
+    make llm-check                     # one real call per model provider (docs/PROVIDERS.md)
+    make runs                          # the run records (runs/*.json) as a table
     make test
 
 ## API (Docker)

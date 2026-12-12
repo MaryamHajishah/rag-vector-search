@@ -4,6 +4,9 @@ The log required by `docs/EVAL.md`, section 8. A look is one scoring of validati
 the same time. At most 3 are allowed before release. Each look is entered here before its results are read, and only
 aggregates over the whole split are reported.
 
+The eval scripts score validation only with `--look N`, and they stop unless row N is in the table below with all four
+cells filled in.
+
 ## Looks
 
 None so far (0 of 3 used).

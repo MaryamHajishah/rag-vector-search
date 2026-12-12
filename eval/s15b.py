@@ -17,6 +17,9 @@ Choice: among the setups that meet both refusal targets on dev (correct >= 0.95,
 labels, fewest missing-figure claims, most `correct` labels, highest citation correctness (within one question of the
 best is a tie), lower median latency; a full tie goes to fewer median tokens_in. If none of B, C and D meets both
 refusal targets, A stays.
+
+resume is over (docs/decisions/0019): the test split is validation now, and answer_eval.py and judge.py stop on it without a
+logged look.
 """
 import argparse
 import csv
@@ -250,7 +253,7 @@ def resume() -> None:
     py, logs = [sys.executable], ROOT / "logs" / "s15b"
     if len(load_test(test_file)) < n_test:
         print(f"== step 1: v2 test answers, setup {chosen} (aggregates only)")
-        check(step(py + ["eval/answer_eval.py", "--questions", str(QUESTIONS), "--no-labels", "--provider", "gemini",
+        check(step(py + ["eval/answer_eval.py", "--questions", str(QUESTIONS), "--split", "validation", "--provider", "gemini",
                          "--model", "gemini-3.1-flash-lite", "--k", "10", "--floor", "0.6185", "--refusal", "inline",
                          "--citation", "inline", *RUN_ARGS[chosen], "--out", str(test_file)],
                    logs / f"test_{chosen}.log"), "step 1")

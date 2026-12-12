@@ -1,7 +1,13 @@
 """Registers the `services` marker and skips those tests when Postgres or Qdrant is not reachable. Answer settings that
 .env may set (python-dotenv loads it when rvs.generate.answer is imported) are cleared for every test, so the tests
-see the code defaults and not the chosen setup (for example CONTEXT_EXPAND=unit, which refuses LLM_PROVIDER=ollama)."""
+see the code defaults and not the chosen setup (for example CONTEXT_EXPAND=unit, which refuses LLM_PROVIDER=ollama).
+Run records and cached replies of a test go to its temporary folder, never to runs/ or cache/llm/."""
+import sys
+from pathlib import Path
+
 import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))  # the eval scripts import each other by module name
 
 ANSWER_SETTINGS = ("ANSWER_K", "PROMPT_VERSION", "REFUSAL_DESIGN", "CITATION_PASS", "GREY_HIGH", "CASCADE_MODEL",
                    "CONTEXT_EXPAND", "CONTEXT_EXPAND_TOP")
@@ -11,6 +17,16 @@ ANSWER_SETTINGS = ("ANSWER_K", "PROMPT_VERSION", "REFUSAL_DESIGN", "CITATION_PAS
 def default_answer_settings(monkeypatch):
     for name in ANSWER_SETTINGS:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def temporary_runs_and_cache(monkeypatch, tmp_path):
+    from rvs.eval import runs
+    from rvs.llm import client
+    monkeypatch.setattr(runs, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setattr(client, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(client, "_cache_on", False)
+    monkeypatch.setattr(client, "_last_call", {})
 
 
 def pytest_configure(config):

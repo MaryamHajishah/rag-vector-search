@@ -2,7 +2,7 @@ export PYTHONPATH := src
 # The generator model, from .env (fallback qwen2.5:3b).
 OLLAMA_MODEL ?= $(or $(shell sed -n 's/^OLLAMA_MODEL=//p' .env 2>/dev/null),qwen2.5:3b)
 
-.PHONY: s15-resume s15b-resume install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv sync compare
+.PHONY: llm-check regression runs s15-resume s15b-resume install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv sync compare
 
 install:  ; pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
 # Only the databases: the api service is built and started with docker compose up -d --build api.
@@ -23,8 +23,15 @@ ps:       ; docker compose ps
 test:     ; pytest -q
 # The CI retrieval gate (.github/workflows/ci.yml, job retrieval-gate) against the compose Postgres.
 ci-local: ; python eval/ci_gate.py
+# One real call per model provider (gemini, groq, cohere), no cache. Needs the keys in .env.
+llm-check: ; python -m rvs.llm.check
+# Scores the stored dev answers of setups A and B again and compares every number with eval/results/s15b_choice.json.
+regression: ; python eval/regression.py
+# All complete run records (runs/*.json) as a Markdown table.
+runs:     ; python -m rvs.eval.runs
 # Generator comparison table (reads eval/results/*.jsonl, no API calls). Add --write-results by hand to update RESULTS.md.
-compare:  ; python eval/compare_generators.py
+# It scores v1 test questions, which are validation now: make compare LOOK=N, after look N was logged in docs/LOOKS.md.
+compare:  ; python eval/compare_generators.py $(if $(LOOK),--look $(LOOK))
 # Subplan 15, resumable: dev answers (Gemini), choice, test answers, judge, spot-check file. Prints S15 DONE or
 # S15 PAUSED (exit 75) when a daily Gemini quota stops it; run it again after 09:00 Rome.
 s15-resume: ; python eval/s15.py resume
@@ -47,6 +54,7 @@ index:
 	done; \
 	for st in pgvector qdrant; do python -m rvs.stores.build --store $$st --strategy legal_unit --model bge_base; done
 
+# The retrieval runs below score the dev questions of the v1 file. The tables in RESULTS.md (28 Nov to 1 Dec) scored all 40.
 # Vector-only baseline: 8 settings plus IVFFlat's second probes value (10 runs). A pgvector table holds
 # one ANN index at a time, so each pgvector mode is rebuilt first; Qdrant keeps what `make index` built.
 eval-baseline:

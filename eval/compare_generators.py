@@ -1,7 +1,9 @@
 """Compare the generators on the test questions: same retrieval, prompt and refusal threshold, different LLM.
 
-    python eval/compare_generators.py                  # print the table
-    python eval/compare_generators.py --write-results  # and put it between the gen-compare markers in RESULTS.md
+    python eval/compare_generators.py --look N                  # print the table
+    python eval/compare_generators.py --look N --write-results  # and put it between the gen-compare markers in RESULTS.md
+
+The v1 test questions are validation questions now, so the table needs a logged look. Its last result is in RESULTS.md.
 
 Reads the qwen files (answers.jsonl, judge_run1.jsonl) and, when they exist, the Gemini answers file and its judge
 file; only test-split rows count (judge_run1 also holds dev items). "Judged faithful" is the judge's verdict, not a
@@ -15,6 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))  # answer_eval is a sibling script, not a package
 from answer_eval import load_chunks, scores  # noqa: E402
+
+from rvs.eval.splits import require_look  # noqa: E402
 
 EVAL = Path(__file__).parent
 RESULTS_MD = EVAL.parent / "RESULTS.md"
@@ -77,7 +81,9 @@ def write_results(text: str, path: Path = RESULTS_MD) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--write-results", action="store_true", help="also update RESULTS.md between its markers")
+    ap.add_argument("--look", type=int, metavar="N", help="a look logged in docs/LOOKS.md")
     args = ap.parse_args()
+    require_look(args.look)
     text = table()
     print(text)
     if args.write_results:
