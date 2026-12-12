@@ -1,12 +1,12 @@
 ---
-status: accepted
+status: superseded by 0020
 date: 2026-12-01
 decision-makers: Maryam Hajishah
 ---
 
 # Evaluation protocol v2: question set v2, dev/test split, targets of 29 Nov and 1 Dec
 
-Recorded 11 Dec 2026 (retroactive). To be superseded by the record that freezes evaluation protocol v3
+Recorded 11 Dec 2026 (retroactive). Superseded on 12 Dec 2026 by record 0020, which freezes evaluation protocol v3
 (`docs/EVAL.md`).
 
 ## Context and Problem Statement

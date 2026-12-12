@@ -17,7 +17,7 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0008](0008-prompt-v2-inline-refusal.md) | Prompt v2 with inline refusal; prompts v3 and v4 rejected | accepted | 2026-12-10 |
 | [0009](0009-refusal-floor-0-6185.md) | Refusal floor 0.6185 on the best bge-base cosine | accepted | 2026-12-09 |
 | [0010](0010-citation-scoring-point-level-ids.md) | Citation scoring: point-level ids resolve to their chunk; the strict score is reported too | accepted | 2026-12-10 |
-| [0011](0011-evaluation-protocol-v2.md) | Evaluation protocol v2: question set v2, dev/test split, targets of 29 Nov and 1 Dec | accepted (to be superseded by protocol v3) | 2026-12-01 |
+| [0011](0011-evaluation-protocol-v2.md) | Evaluation protocol v2: question set v2, dev/test split, targets of 29 Nov and 1 Dec | superseded by 0020 | 2026-12-01 |
 | [0012](0012-sealed-final-question-set.md) | Sealed final question set f01-f30 with the --final-exam guard | accepted | 2026-12-01 |
 | [0013](0013-judge-gemini-3-6-flash.md) | Faithfulness judge: gemini-3.6-flash | accepted (to be superseded: same family as the generator) | 2026-11-29 |
 | [0014](0014-ci-retrieval-quality-gate.md) | CI quality gate: pgvector service, AI Act subset, recall@5 minimum 0.43 | accepted | 2026-11-29 |
@@ -26,3 +26,4 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0017](0017-scope-and-out-of-scope.md) | Scope: question answering over the three acts with answer-quality gates; what is out of scope | accepted | 2026-12-10 |
 | [0018](0018-evaluation-first-redesign.md) | Evaluation-first redesign: production legal Q&A, ten phases with a gate each | accepted | 2026-12-10 |
 | [0019](0019-pause-refusal-experiment-stop-gemini-judges.md) | Pause the refusal experiment on new near-miss questions; stop the Gemini judge runs | accepted | 2026-12-10 |
+| [0020](0020-evaluation-protocol-v3.md) | Evaluation protocol v3: answer typology, paragraph gold, sizes from a power calculation, look budget | accepted | 2026-12-11 |

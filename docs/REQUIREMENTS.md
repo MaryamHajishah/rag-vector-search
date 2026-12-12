@@ -1,7 +1,7 @@
 # Requirements
 
-Status: accepted by Maryam Hajishah (project owner), 10 Dec 2026. Definitions of every metric: `docs/EVAL.md` (being written next, in the
-evaluation protocol phase).
+Status: accepted by Maryam Hajishah (project owner), 10 Dec 2026. Definitions of every metric: `docs/EVAL.md` (protocol v3.0,
+record 0020).
 
 The decisions behind this file are `docs/decisions/0017-scope-and-out-of-scope.md` and
 `docs/decisions/0018-evaluation-first-redesign.md`.
