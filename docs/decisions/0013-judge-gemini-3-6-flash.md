@@ -1,13 +1,13 @@
 ---
-status: accepted
+status: superseded by 0021
 date: 2026-11-29
 decision-makers: Maryam Hajishah
 ---
 
 # Faithfulness judge: gemini-3.6-flash
 
-Recorded 11 Dec 2026 (retroactive). To be superseded by the judge record of the redesign, because this judge is from
-the generator's family.
+Recorded 11 Dec 2026 (retroactive). Superseded on 13 Dec 2026 by record 0021, because this judge is from the
+generator's family.
 
 ## Context and Problem Statement
 

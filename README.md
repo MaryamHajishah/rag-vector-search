@@ -120,7 +120,7 @@ The quote behind each expected article is in `eval/questions_v2_evidence.jsonl`.
 
 `.github/workflows/ci.yml` has three jobs: unit tests, a retrieval gate and a Docker image build. The gate embeds
 the AI Act chunks in `eval/fixtures/aia_legal_unit.jsonl`, loads them into pgvector with an HNSW index and runs
-hybrid retrieval for the 16 questions in `eval/ci_questions.jsonl`. Seven of them are cross-regulation questions,
+hybrid retrieval for the 23 dev questions in `eval/ci_questions.jsonl`. Nine of them are cross-regulation questions,
 scored on their AI Act article only. The job fails when recall@5 is below the minimum in `eval/thresholds.yaml`.
 `make ci-local` runs the same steps against the compose Postgres.
 

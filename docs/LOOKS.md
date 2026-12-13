@@ -21,3 +21,4 @@ Validation items seen outside a look. Question ids are not listed.
 | Date | What happened | Effect |
 |---|---|---|
 | 11 Dec 2026 | The evidence lines of 5 validation questions were printed while checking a file format. | Not used. No look. |
+| 13 Dec 2026 | The question, expected article and evidence line of 6 validation questions were printed while checking a file that lists dev and validation together. | Not used. No look. |

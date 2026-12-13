@@ -6,7 +6,8 @@ decision-makers: Maryam Hajishah
 
 # CI quality gate: pgvector service, AI Act subset, recall@5 minimum 0.43
 
-Recorded 11 Dec 2026 (retroactive).
+Recorded 11 Dec 2026 (retroactive). The question set and the minimum were superseded on 13 Dec 2026 by record 0022; the
+rest is in force.
 
 ## Context and Problem Statement
 

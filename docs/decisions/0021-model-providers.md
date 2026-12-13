@@ -1,12 +1,12 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-12
 decision-makers: Maryam Hajishah
 ---
 
 # Model providers: Gemini generator, Groq gpt-oss-120b judge, Cohere Command A second annotator
 
-If accepted, this record supersedes record 0013 (judge `gemini-3.6-flash`).
+Accepted on 13 Dec 2026. This record supersedes record 0013 (judge `gemini-3.6-flash`).
 
 ## Context and Problem Statement
 

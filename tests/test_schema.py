@@ -113,7 +113,11 @@ def test_v2_rows_are_converted_and_flagged(tmp_path):
 
 
 @pytest.mark.parametrize("name, n", [("questions.jsonl", 40), ("questions_v2.jsonl", 100),
-                                     ("questions_refusal_dev.jsonl", 15), ("ci_questions.jsonl", 16)])
+                                     ("questions_refusal_dev.jsonl", 15), ("ci_questions.jsonl", 23)])
 def test_existing_files_still_load(name, n):
     qs = S.load_questions(EVAL / name)
     assert len(qs) == n and {q["schema"] for q in qs} == {"v2"}
+
+
+def test_ci_questions_are_dev_only():
+    assert {q["split"] for q in S.load_questions(EVAL / "ci_questions.jsonl")} == {"dev"}

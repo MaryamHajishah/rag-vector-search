@@ -19,12 +19,13 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0010](0010-citation-scoring-point-level-ids.md) | Citation scoring: point-level ids resolve to their chunk; the strict score is reported too | accepted | 2026-12-10 |
 | [0011](0011-evaluation-protocol-v2.md) | Evaluation protocol v2: question set v2, dev/test split, targets of 29 Nov and 1 Dec | superseded by 0020 | 2026-12-01 |
 | [0012](0012-sealed-final-question-set.md) | Sealed final question set f01-f30 with the --final-exam guard | accepted | 2026-12-01 |
-| [0013](0013-judge-gemini-3-6-flash.md) | Faithfulness judge: gemini-3.6-flash | accepted (to be superseded: same family as the generator) | 2026-11-29 |
-| [0014](0014-ci-retrieval-quality-gate.md) | CI quality gate: pgvector service, AI Act subset, recall@5 minimum 0.43 | accepted | 2026-11-29 |
+| [0013](0013-judge-gemini-3-6-flash.md) | Faithfulness judge: gemini-3.6-flash | superseded by 0021 | 2026-11-29 |
+| [0014](0014-ci-retrieval-quality-gate.md) | CI quality gate: pgvector service, AI Act subset, recall@5 minimum 0.43 | accepted (question set and minimum superseded by 0022) | 2026-11-29 |
 | [0015](0015-incremental-reingestion-by-content-hash.md) | Incremental re-ingestion by content hash | accepted | 2026-11-29 |
 | [0016](0016-free-api-tiers-only.md) | Free API tiers only (Gemini or other well-known providers) | accepted | 2026-12-10 |
 | [0017](0017-scope-and-out-of-scope.md) | Scope: question answering over the three acts with answer-quality gates; what is out of scope | accepted | 2026-12-10 |
 | [0018](0018-evaluation-first-redesign.md) | Evaluation-first redesign: production legal Q&A, ten phases with a gate each | accepted | 2026-12-10 |
 | [0019](0019-pause-refusal-experiment-stop-gemini-judges.md) | Pause the refusal experiment on new near-miss questions; stop the Gemini judge runs | accepted | 2026-12-10 |
 | [0020](0020-evaluation-protocol-v3.md) | Evaluation protocol v3: answer typology, paragraph gold, sizes from a power calculation, look budget | accepted | 2026-12-11 |
-| [0021](0021-model-providers.md) | Model providers: Gemini generator, Groq gpt-oss-120b judge, Cohere Command A second annotator | proposed | 2026-12-12 |
+| [0021](0021-model-providers.md) | Model providers: Gemini generator, Groq gpt-oss-120b judge, Cohere Command A second annotator | accepted | 2026-12-12 |
+| [0022](0022-ci-gate-dev-questions-only.md) | CI gate on dev questions only: 23 AI Act questions, recall@5 minimum 0.48 | accepted | 2026-12-13 |

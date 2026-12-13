@@ -592,15 +592,20 @@ for a spot check.
 
 From `make ci-local` (`python eval/ci_gate.py`), the same steps as the `retrieval-gate` job in
 `.github/workflows/ci.yml`: the 759 AI Act legal-unit chunks in `eval/fixtures/aia_legal_unit.jsonl`, embedded
-(63.0 s and 64.9 s in two runs; 48.4 s in Mari's rerun, which passed with the same recall@5 0.5312 and MRR 0.4688), pgvector HNSW, hybrid without reranker, 16 questions in `eval/ci_questions.jsonl`.
-9 questions are AI-Act-only; the other 7 are cross-regulation questions whose expected articles were cut to their
+(67.4 s on 13 Dec), pgvector HNSW, hybrid without reranker, 23 dev questions in `eval/ci_questions.jsonl`.
+14 questions are AI-Act-only; the other 9 are cross-regulation questions whose expected articles were cut to their
 AI Act article, as the fixture has no GDPR or MDR text.
 
-| | Value |
-|---|---|
-| recall@5 | 0.5312 |
-| MRR | 0.4688 |
-| Gate minimum (`eval/thresholds.yaml`) | 0.43 (measured minus 0.10, rounded down) |
+| | 13 Dec 2026 (23 dev questions) | 29 Nov 2026 (16 questions, replaced) |
+|---|---|---|
+| recall@5 | 0.5870 | 0.5312 |
+| MRR | 0.4591 | 0.4688 |
+| Gate minimum (`eval/thresholds.yaml`): measured minus 0.10, rounded down | 0.48 | 0.43 |
+
+The old set had 9 AI-Act-only and 7 cross-regulation questions, 8 of them from the split that is validation now
+(`docs/decisions/0022-ci-gate-dev-questions-only.md`). The columns are on different questions and cannot be compared. The
+29 Nov gate embedded the fixture in 63.0 s and 64.9 s in two runs; Mari's rerun took 48.4 s and passed with the same
+recall@5 0.5312 and MRR 0.4688.
 
 ## Incremental re-ingestion
 
