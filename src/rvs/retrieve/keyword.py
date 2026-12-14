@@ -1,7 +1,7 @@
 """Postgres full-text search on the generated `tsv` column (english config), ranked with ts_rank_cd.
 
 websearch_to_tsquery turns the question into terms joined with AND (stop words dropped, words stemmed),
-so a chunk must contain every remaining term to match. Qdrant runs use this same list (rules.md 2).
+so a chunk must contain every remaining term to match. Qdrant runs use this same list.
 """
 import psycopg
 

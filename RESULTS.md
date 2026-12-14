@@ -527,11 +527,10 @@ against 8), refuses fewer answerable ones (2 against 3) and cites correctly more
 5 s per answer instead of 74 s on this CPU. Targets on test: correct refusals 0.917 (target 0.95) and wrong refusals
 0.053 (target 0.05) miss by one question each; citation correctness 0.833 misses 0.90.
 
-Faithfulness: `gemini-3.6-flash` (the Subplan 7 judge) judges every answered test answer of flash-lite (37, free tier
-20 a day, resumable with `make s15-resume`). The generator and the judge are both Gemini models, and in Subplan 7 this
-judge was lenient on dropped conditions, so its verdicts may favour the generator. Status 10 Dec: 19 of 37 judged
-(18 faithful); the rest and the spot check (`eval/labels_v2.csv`, 20 judged answers for Claude to label, then
-`python eval/s15.py spot-score` for agreement and Cohen's kappa) follow after the quota reset.
+Faithfulness: `gemini-3.6-flash` (the Subplan 7 judge) judged the answered test answers of flash-lite (37). The
+generator and the judge are both Gemini models, and in Subplan 7 this judge was lenient on dropped conditions, so its
+verdicts may favour the generator. Final count: 32 of 37 judged, 31 of them faithful. The remaining 5 stay unjudged: the
+Gemini judge is not run again, because it is from the generator's family (records 0013 and 0021 in `docs/decisions/`).
 
 ## v2 whole-article context
 

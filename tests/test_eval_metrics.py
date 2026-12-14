@@ -1,4 +1,4 @@
-"""recall@5 and MRR (rules.md section 6) on hand-made rankings with known answers."""
+"""recall@5 and MRR (docs/EVAL.md section 5) on hand-made rankings with known answers."""
 import importlib.util
 import math
 from pathlib import Path

@@ -1,0 +1,25 @@
+{
+ "dataset": "v3.0-draft",
+ "status": "draft, before second annotation",
+ "date": "2026-12-14",
+ "files": {
+  "dev.jsonl": {
+   "sha256": "4d3f8682fb056582884ebdc9e7b718e5e2c38368365ff2e169751a9dc2f7b111",
+   "questions": 65,
+   "answerable": 40,
+   "unanswerable": 25
+  },
+  "validation.jsonl": {
+   "sha256": "d8d186528b02e5364d9d91fb20c81224cd741c2b2e9df4143535c4ca4a4ac075",
+   "questions": 50,
+   "answerable": 38,
+   "unanswerable": 12
+  },
+  "final.jsonl": {
+   "sha256": "034768c409967dc896d34bdd274948665db91207b9c4219a7f856349587a2ed9",
+   "questions": 30,
+   "answerable": 20,
+   "unanswerable": 10
+  }
+ }
+}

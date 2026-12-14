@@ -20,7 +20,7 @@ Two pieces of work were open when the redesign was decided on 10 Dec (record 001
 * Gemini judge runs. `make s15-resume` judges the 37 answered v2 test answers of the one-paragraph setup: 32 were
   judged, 31 of them faithful, when the runs stopped (`eval/results/judge_v2_gemini_inline.jsonl`, field
   `judge_faithful`; the "19 of 37" in `RESULTS.md`, "v2 generator and faithfulness", was the status before the last
-  runs on 10 Dec). `make s15b-resume` was to judge the whole-unit setup's test answers after that (`RESULTS.md`, "v2 whole-article context"). Both use `gemini-3.6-flash`.
+  runs on 10 Dec). `RESULTS.md` was corrected on 14 Dec 2026. `make s15b-resume` was to judge the whole-unit setup's test answers after that (`RESULTS.md`, "v2 whole-article context"). Both use `gemini-3.6-flash`.
 
 Should they continue under the old protocol while the evaluation is redone?
 

@@ -46,7 +46,7 @@ project notes, 29 Nov 2026). Its verdicts are reported as the judge's, not as hu
   the same family, so the judge may favour the generator. Of the 37 answered v2 test answers of flash-lite it judged
   32, 31 of them faithful, before the runs were stopped (record 0019; `eval/results/judge_v2_gemini_inline.jsonl`,
   field `judge_faithful`). The "19 of 37" in `RESULTS.md`, "v2 generator and faithfulness", was the status before the
-  last runs on 10 Dec.
+  last runs on 10 Dec. `RESULTS.md` was corrected on 14 Dec 2026.
 
 ## More Information
 

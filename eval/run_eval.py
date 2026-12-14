@@ -3,7 +3,7 @@ record (runs/<run_id>.json, aggregates only).
 
     python eval/run_eval.py --store pgvector --index hnsw --strategy legal_unit --mode hybrid_rerank
 
-recall@5 and MRR follow rules.md section 6 and use answerable questions only. Latency covers all
+recall@5 and MRR follow docs/EVAL.md section 5 and use answerable questions only. Latency covers all
 scored questions after 3 warm-up queries: "search" is the vector store call alone, "keyword" the
 Postgres full-text query (BM25 in article mode), "rerank" the cross-encoder (plus the RRF step, microseconds), "e2e" the whole
 retrieve() call including the query embedding.
