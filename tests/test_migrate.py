@@ -92,7 +92,7 @@ def test_apply_merges_the_answers_and_writes_the_manifest(tmp_path, monkeypatch,
     assert M.apply(CHUNKS, review, out) == 0
     q45, r02 = M.read(out / "dev.jsonl")
     assert q45["regulations"] == ["AIA"] and "grep_check" not in q45
-    assert q45["annotations"]["primary"] == {"by": "claude", "date": "2026-12-14", "answerable": True,
+    assert q45["annotations"]["primary"] == {"by": "claude", "date": "2026-12-16", "answerable": True,
                                              "units": ["AIA:art:25:1", "AIA:rct:84"]}
     assert r02["reference_answer"] == "NOT_COVERED" and r02["annotations"]["primary"]["units"] == []
     assert M.read(out / "final.jsonl")[0]["source"]["drafted_by"] == "claude-code"

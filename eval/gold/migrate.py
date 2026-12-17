@@ -29,7 +29,7 @@ from rvs.eval.splits import current
 EVAL = Path(__file__).resolve().parents[1]
 REVIEW = EVAL / "gold" / "review"
 V3 = EVAL / "gold" / "v3"
-ANNOTATED = {"by": "claude", "date": "2026-12-14"}   # the day the six answer files were written
+ANNOTATED = {"by": "claude", "date": "2026-12-16"}   # the day the six answer files were last changed (recital sweep: acceptable units added)
 # The drafts have the wrong author for f01 to f30. This is the corrected provenance (docs/EVAL.md section 2, `source`).
 FINAL_SOURCE = {"drafted_by": "claude-code", "verified_by": "claude", "date": "2026-12-01"}
 ANSWER_FIELDS = {"id", "type", "gold_units", "acceptable_units", "key_facts", "reference_answer", "no_fixed_value",
@@ -275,7 +275,7 @@ def apply(chunks: dict[str, dict], review: Path, out: Path) -> int:
     if bad := sum(n for _, n in merged.values()):
         return bad
     out.mkdir(parents=True, exist_ok=True)
-    manifest = {"dataset": "v3.0-draft", "status": "draft, before second annotation", "date": ANNOTATED["date"], "files": {}}
+    manifest = {"dataset": "v3.0-draft.2", "status": "draft, before second annotation", "date": ANNOTATED["date"], "files": {}}
     for split, (qs, _) in merged.items():
         path = out / f"{split}.jsonl"
         path.write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in qs), encoding="utf-8")

@@ -45,7 +45,10 @@ Go through this list in order and take the first type that fits.
    with the answer, is not gold.
 4. Prefer the article paragraph or annex section. A recital is gold only when no article or annex states the point.
 5. `acceptable_units` are units that state the same facts as a gold unit, such as a recital that repeats the article.
-   Name the gold unit each one replaces. A unit that states only some of those facts is not acceptable.
+   Name the gold unit each one replaces. A unit that states only some of those facts is not acceptable. Look for them in
+   the recitals of the same act as well as in other articles. A recital that leaves out a condition, exception, list
+   item, number or deadline of the gold unit is not acceptable; one that leaves out only an example or a cross-reference
+   is acceptable.
 6. Use the chunk id as it is in the file: `AIA:art:25:1`, `MDR:art:7`, `GDPR:rct:71:p1`, `MDR:anx:VIII:s14`. Points such
    as (a) have no id of their own.
 

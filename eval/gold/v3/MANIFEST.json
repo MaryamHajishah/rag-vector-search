@@ -1,22 +1,22 @@
 {
- "dataset": "v3.0-draft",
+ "dataset": "v3.0-draft.2",
  "status": "draft, before second annotation",
- "date": "2026-12-14",
+ "date": "2026-12-16",
  "files": {
   "dev.jsonl": {
-   "sha256": "4d3f8682fb056582884ebdc9e7b718e5e2c38368365ff2e169751a9dc2f7b111",
+   "sha256": "1259ed642b97a1994196b98796c76705caa8aaee6d5899cd664635d88aba1bb6",
    "questions": 65,
    "answerable": 40,
    "unanswerable": 25
   },
   "validation.jsonl": {
-   "sha256": "d8d186528b02e5364d9d91fb20c81224cd741c2b2e9df4143535c4ca4a4ac075",
+   "sha256": "afeb10fd0a8a8e69aff01b49bb395f6921c814f1d4ce919dfc2a8e1237c88e15",
    "questions": 50,
    "answerable": 38,
    "unanswerable": 12
   },
   "final.jsonl": {
-   "sha256": "034768c409967dc896d34bdd274948665db91207b9c4219a7f856349587a2ed9",
+   "sha256": "dd52f2e76ce90842ca03d9359f30036b8e4cb55d409f5e3cfd26c4b1dc3f2a71",
    "questions": 30,
    "answerable": 20,
    "unanswerable": 10
