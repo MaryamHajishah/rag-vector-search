@@ -1,0 +1,91 @@
+{
+ "run_id": "20261217T151642Z-diagnostics-dev",
+ "script": "diagnostics",
+ "setup": "A: gemini-3.1-flash-lite, article, k 10, prompt v2, refusal inline, context off",
+ "status": "complete",
+ "started_utc": "2026-12-17T15:16:42+00:00",
+ "ended_utc": "2026-12-17T15:16:42+00:00",
+ "git": {
+  "sha": "4dfa454405e4fd26b66f3298bb2d8e5855daa6b9",
+  "dirty": false
+ },
+ "protocol": "v3.0",
+ "look": null,
+ "dataset": {
+  "file": "eval/gold/v3/dev.jsonl",
+  "version": "v3.0-draft.2",
+  "schema": "v3",
+  "sha256": "1259ed642b97a1994196b98796c76705caa8aaee6d5899cd664635d88aba1bb6",
+  "split": "dev",
+  "answerable": 40,
+  "unanswerable": 0
+ },
+ "models": {
+  "generator": "gemini gemini-3.1-flash-lite",
+  "embedding": "BAAI/bge-base-en-v1.5"
+ },
+ "config": {
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "store": "pgvector",
+  "index": "hnsw",
+  "strategy": "legal_unit",
+  "mode": "article",
+  "threshold": "0.6185",
+  "k": 10,
+  "prompt": "v2",
+  "refusal": "inline",
+  "citation": "inline",
+  "grey_high": 0.67,
+  "expand": "off",
+  "expand_top": 10,
+  "model_calls": "none, stored rows"
+ },
+ "metrics": {
+  "context_recall": {
+   "n": 40,
+   "mean": 0.5948611111111111,
+   "low": 0.4833333333333334,
+   "high": 0.7077777777777777,
+   "text": "0.595 (n 40) [0.48, 0.71]"
+  },
+  "recall_at_5": {
+   "n": 40,
+   "mean": 0.5622222222222222,
+   "low": 0.45027777777777783,
+   "high": 0.6738958333333332,
+   "text": "0.562 (n 40) [0.45, 0.67]"
+  },
+  "mrr": {
+   "n": 40,
+   "mean": 0.5990277777777777,
+   "low": 0.4736111111111111,
+   "high": 0.7244479166666666,
+   "text": "0.599 (n 40) [0.47, 0.72]"
+  },
+  "ndcg_at_10": {
+   "n": 40,
+   "mean": 0.5089529278566446,
+   "low": 0.4115741467873032,
+   "high": 0.6097807476687704,
+   "text": "0.509 (n 40) [0.41, 0.61]"
+  },
+  "citation_precision": {
+   "n": 39,
+   "mean": 0.6021367521367521,
+   "low": 0.4803418803418803,
+   "high": 0.7175213675213675,
+   "text": "0.602 (n 39) [0.48, 0.72]"
+  }
+ },
+ "outcomes": {
+  "file": "eval/results/diagnostics_v3_dev_A.jsonl",
+  "sha256": "3bfde3cd80cec7c31de01aa4fdb238037ef80c019be15670b9746c15d0fdbabb",
+  "rows": 40
+ },
+ "llm": {
+  "calls": {},
+  "cache_hits": {},
+  "rate_limited": {}
+ }
+}
