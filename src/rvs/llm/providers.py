@@ -20,7 +20,7 @@ COHERE_URL = "https://api.cohere.com/v2/chat"
 ALLOWED = {"gemini": {"temperature", "schema"}, "ollama": {"options"},
            "cohere": {"temperature", "seed", "max_tokens", "schema"},
            "mistral": {"temperature", "seed", "max_tokens", "schema"},
-           "groq": {"temperature", "seed", "max_tokens", "schema"}}
+           "groq": {"temperature", "seed", "max_tokens", "schema", "reasoning_effort"}}
 GEMINI_BLOCKED = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "BLOCKED"}   # finish reasons: the API refused
 LONG_LIMIT = re.compile(r"(?i)per day|(/|per) ?month|monthly")   # words for a limit of a day or longer
 ORGANISATION = re.compile(r"org_\w+")   # Groq names the account in its error texts
@@ -98,7 +98,7 @@ def checked(provider: str, model: str, r: httpx.Response) -> dict:
 def openai_compatible(provider: str, model: str, system: str, user: str, params: dict) -> dict:
     p = OPENAI_COMPATIBLE[provider]
     body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    body |= {name: params[name] for name in ("temperature", "max_tokens") if name in params}
+    body |= {name: params[name] for name in ("temperature", "max_tokens", "reasoning_effort") if name in params}
     if "seed" in params:
         body[p["seed"]] = params["seed"]
     if "schema" in params:

@@ -56,6 +56,15 @@ is per minute. The per-minute case was measured. The daily case follows the head
 Preview models such as `qwen/qwen3.8-27b` can be withdrawn at short notice. JSON schema output works on all
 three models (one call each). Data use was not checked.
 
+`qwen/qwen3.8-27b`, measured on 19 Dec 2026 while drafting questions (record 0023):
+
+- `reasoning_effort: "none"` is accepted, with and without a JSON schema, and the reply has no thinking block (three
+  calls). The adapter sends this parameter to Groq only.
+- When the model's output breaks the JSON schema, Groq answers HTTP 400 with code `json_validate_failed` and the broken
+  output in `failed_generation` (1 of 41 dev drafts; the same request sent again later gave valid JSON).
+- 41 drafts of about 500 tokens each, 3 s apart, met the 8,000 tokens per minute limit 10 times; every retry after 20 s
+  succeeded.
+
 Sources: https://console.groq.com/docs/rate-limits, https://console.groq.com/docs/models,
 https://console.groq.com/docs/structured-outputs, https://console.groq.com/docs/errors.
 

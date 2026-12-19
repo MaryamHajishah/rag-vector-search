@@ -150,6 +150,13 @@ def test_chat_request(http, provider, host, key, seed):
     assert set(http["request"]["json"]) == {"model", "messages"}   # nothing is sent that was not asked for
 
 
+def test_thinking_can_be_turned_off_on_groq_only(http):
+    http["response"] = chat()
+    providers.groq("m", "sys", "user", {"reasoning_effort": "none"})
+    assert http["request"]["json"]["reasoning_effort"] == "none"
+    assert "reasoning_effort" not in providers.ALLOWED["mistral"] | providers.ALLOWED["cohere"]
+
+
 @pytest.mark.parametrize("status, headers, text, kind", [
     (429, {"retry-after": "7"}, "Limit reached on tokens per minute (TPM)", "minute"),
     (429, {}, "Requests rate limit exceeded", "minute"),
