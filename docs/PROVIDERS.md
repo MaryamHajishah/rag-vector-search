@@ -33,11 +33,14 @@ https://aistudio.google.com/docs/deprecations.
 
 | Model | Requests per minute | Requests per day | Tokens per minute | Tokens per day | Spacing in the code |
 |---|---|---|---|---|---|
-| `openai/gpt-oss-120b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
+| `openai/gpt-oss-120b` | 30 | 100 (headers, 21 Dec 2026) | 8,000 | not measured | 3 s |
 | `openai/gpt-oss-20b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
-| `qwen/qwen3.8-27b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
+| `qwen/qwen3.8-27b` | 30 | 100 (headers, 20 and 21 Dec 2026) | 8,000 | not measured | 3 s |
 
-The response headers of `openai/gpt-oss-20b` confirm 1,000 requests per day and 8,000 tokens per minute.
+The response headers of `openai/gpt-oss-20b` confirm 1,000 requests per day and 8,000 tokens per minute. For
+`qwen/qwen3.8-27b` (20 and 21 Dec 2026) and `openai/gpt-oss-120b` (21 Dec 2026) the headers give 100 requests per day
+(`x-ratelimit-limit-requests`) and 8,000 tokens per minute (`x-ratelimit-limit-tokens`), not the 1,000 requests per day
+listed earlier for all three models. Their tokens per day have no header and were not measured.
 
 The token limit is the one that matters here:
 
@@ -51,7 +54,8 @@ The token limit is the one that matters here:
 
 How a 429 is sorted: `x-ratelimit-remaining-requests` counts requests per day, so 0 is a daily limit. Tokens per day have
 no header. A `retry-after` above 60 s or the words "per day" in the error text count as a daily limit; everything else
-is per minute. The per-minute case was measured. The daily case follows the header documentation and has not been seen.
+is per minute. Both cases were seen: the per-minute case in the measurements below, the daily case on 19 Dec 2026, when
+`qwen/qwen3.8-27b` stopped after about 118 requests in one day (the limit is 100 requests per day; see above).
 
 Preview models such as `qwen/qwen3.8-27b` can be withdrawn at short notice. JSON schema output works on all
 three models (one call each). Data use was not checked.

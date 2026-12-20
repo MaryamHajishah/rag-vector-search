@@ -29,3 +29,4 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0020](0020-evaluation-protocol-v3.md) | Evaluation protocol v3: answer typology, paragraph gold, sizes from a power calculation, look budget | accepted | 2026-12-11 |
 | [0021](0021-model-providers.md) | Model providers: Gemini generator, Groq gpt-oss-120b judge, Cohere Command A second annotator | accepted | 2026-12-12 |
 | [0022](0022-ci-gate-dev-questions-only.md) | CI gate on dev questions only: 23 AI Act questions, recall@5 minimum 0.48 | accepted | 2026-12-13 |
+| [0023](0023-question-drafting-model.md) | Drafting model for new questions: Qwen3.8 27B on Groq | accepted | 2026-12-19 |

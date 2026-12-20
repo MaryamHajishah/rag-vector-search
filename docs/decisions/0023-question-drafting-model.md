@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-19
 decision-makers: Maryam Hajishah
 ---
@@ -22,6 +22,7 @@ the generator (record 0007), Cohere Command A is the second annotator and `opena
 * `qwen/qwen3.8-27b` on Groq (Alibaba). Free tier: 30 requests per minute, 1,000 per day, 8,000 tokens per minute,
   200,000 per day (`docs/PROVIDERS.md`, "Groq"). JSON schema output works (one call, 12 Dec 2026) and Groq accepts
   `reasoning_effort: "none"` for it, so thinking is off (three calls, 19 Dec 2026). A preview model.
+  Corrected on 20 Dec 2026: the free tier allows 100 requests per day for this model (response headers), not 1,000.
 * `llama-3.3-70b-versatile` on Groq (Meta). A production model on Groq; its free-tier limits were not read.
 * Gemini, Cohere or `gpt-oss`: excluded, because each already has a role above. A drafter of the generator's family
   could write questions in the way that model answers them, and a drafter of the second annotator's or judge's family
