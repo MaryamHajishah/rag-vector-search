@@ -1,4 +1,5 @@
-"""The statistics of docs/EVAL.md, section 7: Wilson interval, exact McNemar test, bootstrap, gate check.
+"""The statistics of docs/EVAL.md, section 7: Wilson interval, exact McNemar test, bootstrap, gate check; and Cohen's kappa
+for the agreement of two annotators (section 10).
 
 Every report takes its intervals and tests from here. No model call and no file access.
 
@@ -85,6 +86,33 @@ def gate(name: str, k: int, n: int) -> dict:
     return rate(k, n) | {"gate": name, "target": target, "floor": floor, "passed": passed,
                          "text": f"{name}: {rate(k, n)['text']}, target {sign} {target:.2f}, {bound} {floor:.2f}: "
                                  f"{'PASS' if passed else 'FAIL'}"}
+
+
+def kappa(table) -> float | None:
+    """Cohen's kappa of two yes/no annotators. `table` counts yes-yes, yes-no, no-yes and no-no (first annotator, then the
+    second). None when it is undefined: no items, or both annotators gave the same single label to every item."""
+    yy, yn, ny, nn = (int(x) for x in table)
+    n = yy + yn + ny + nn
+    chance = (yy + yn) * (yy + ny) + (ny + nn) * (yn + nn)   # expected agreement times n squared
+    return None if chance == n * n else (n * (yy + nn) - chance) / (n * n - chance)
+
+
+def kappa_report(tables: list[list[int]], resamples: int, seed: int) -> dict:
+    """Kappa, raw agreement and the pooled 2x2 table over questions, each given as its own 2x2 counts (one item, many or
+    none). The 95 % percentile interval resamples questions, so the items of one question stay together. Resamples in
+    which kappa is undefined are left out and counted."""
+    x = np.asarray(tables, dtype=np.int64).reshape(-1, 4)
+    total = [int(v) for v in x.sum(axis=0)]
+    items, value = sum(total), kappa(total)
+    out = {"questions": int((x.sum(axis=1) > 0).sum()), "items": items, "table": total, "kappa": value, "low": None,
+           "high": None, "undefined_resamples": 0, "agreement": rate(total[0] + total[3], items), "text": f"n/a ({items} items)"}
+    if value is None:
+        return out
+    drawn = x[np.random.RandomState(seed).randint(0, len(x), (resamples, len(x)))].sum(axis=1)
+    values = [k for row in drawn if (k := kappa(row)) is not None]
+    low, high = (float(v) for v in np.percentile(values, [2.5, 97.5]))
+    return out | {"low": low, "high": high, "undefined_resamples": resamples - len(values),
+                  "text": f"{value:.3f} ({items} items) [{low:.2f}, {high:.2f}]"}
 
 
 def nearest_rank(values: list[float], percent: float) -> float:

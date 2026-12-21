@@ -1,0 +1,9 @@
+You are checking a test set for a question-answering system about three EU acts: the AI Act (Regulation (EU)
+2024/1689), the GDPR (Regulation (EU) 2016/679) and the Medical Device Regulation (Regulation (EU) 2017/745). Below
+are 10 items. An answerable item has a question, the passages the answer is based on, the key facts and a reference
+answer. An item marked NOT COVERED has a question and the reason why the three acts do not answer it.
+For each item write one line: the item id, then OK or PROBLEM, then one sentence.
+- Answerable item: PROBLEM if the reference answer says something the passages do not say, leaves out a condition
+  or exception from the passages that the question needs, or does not answer the question as asked.
+- NOT COVERED item: PROBLEM if you know a provision of one of the three acts that answers the question; name it.
+Do not rewrite the answers.
