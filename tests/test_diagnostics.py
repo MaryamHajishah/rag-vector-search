@@ -106,3 +106,9 @@ def test_a_result_after_the_context_cap_adds_nothing():
     chunks = {f"AIA:art:{n}:1": chunk(f"AIA:art:{n}:1", f"AIA:art:{n}", 1800) for n in range(1, 9)}   # 2,430 tokens each
     results = D.whole_unit_results(list(chunks), chunks, D.unit_chunks(chunks), 10)
     assert [len(r) for r in results] == [1] * 6 + [0, 0]   # 6 x 2,430 fit into 16,000
+
+
+def test_questions_without_a_stored_answer_of_every_setup_are_skipped():
+    qs = [{"id": "q01"}, {"id": "d01"}, {"id": "q02"}]
+    kept, skipped = D.with_answers(qs, [{"q01", "q02", "x"}, {"q01", "d01", "q02"}])
+    assert [q["id"] for q in kept] == ["q01", "q02"] and skipped == ["d01"]

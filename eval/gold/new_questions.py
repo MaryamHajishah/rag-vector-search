@@ -2,6 +2,7 @@
 
     python eval/gold/new_questions.py sample               # the seeded passage sample, one file per split
     python eval/gold/new_questions.py draft --split dev    # one draft per sampled passage, the filters, review batches
+    python eval/gold/new_questions.py apply                # the reviewed questions into eval/gold/v3/ (v3.0-draft.3)
 
 sample writes eval/gold/review/<split>_new_sample.jsonl. The pool is every article paragraph or annex section of the
 legal_unit chunks (no recitals) with at least MIN_WORDS words that is not a gold or acceptable unit of an existing
@@ -14,6 +15,12 @@ runs the filters on the reply and writes <split>_new_drafts.jsonl (every draft w
 <split>_new_batch_NN.md (the passing drafts with their passage, its neighbours and an empty answer block). The annotator
 writes the answers to <split>_new_batch_NN.answers.jsonl (docs/ANNOTATION.md part 1).
 
+apply takes the blocks whose review.action is keep or edit from <split>_new*.answers.jsonl (draft batches, then
+<split>_new_claude.answers.jsonl), gives them ids in file order (dev d01-d45, validation v01-v30, final f31-f170),
+counts every grep_check again, validates each question with rvs.eval.schema, checks the strata of docs/EVAL.md section 3
+and the bge-base cosine between all questions, and appends them to the older questions of eval/gold/v3/ with a new
+MANIFEST.json. Nothing is written when anything fails. <split>_new_ids.jsonl maps each new id to its review block.
+
 Validation and final drafts are written without printing anything but counts, and an unexpected error is reported
 without its message (it could quote a question).
 """
@@ -24,10 +31,14 @@ import json
 import math
 import random
 import re
+import sys
 from pathlib import Path
 
-from rvs.eval.schema import ACTS, CHUNKS, SPLITS
+from rvs.eval.schema import ACTS, CHUNKS, SPLITS, load_questions, problems
 from rvs.llm import client
+
+sys.path.insert(0, str(Path(__file__).parent))  # migrate.py is a sibling script, not a package
+from migrate import grep_check  # noqa: E402
 
 EVAL = Path(__file__).resolve().parents[1]
 REVIEW = EVAL / "gold" / "review"
@@ -358,6 +369,238 @@ def report(split: str, rows: list[dict], batches: list[str]) -> None:
     print(f"  batches: {', '.join(batches) or '(none)'}")
 
 
+# ---------- apply ----------
+
+DATASET = "v3.0-draft.3"
+OLD_COUNTS = {"dev": 65, "validation": 50, "final": 30}      # dataset v3.0-draft.2, the questions before these
+NEW_IDS = {"dev": ("d", 1, 45), "validation": ("v", 1, 30), "final": ("f", 31, 140)}   # prefix, first number, count
+REVIEWED = {"dev": "2026-12-19", "validation": "2026-12-20", "final": "2026-12-21"}    # the day each split was annotated
+USED = ("keep", "edit")
+ACTIONS = ("keep", "edit", "reject", "unused")
+BLOCK_FIELDS = {"id", "question", "drafted_by", "review", "type", "gold_units", "acceptable_units", "key_facts",
+                "reference_answer", "no_fixed_value", "answerable"}
+UNANSWERABLE_BLOCK_FIELDS = {"regulations", "unanswerable_reason", "grep_check"}
+# docs/EVAL.md section 3: every split after these questions, the tolerance per cell, the pair minimum, the nearest-act share
+SPLIT_TYPES = {"dev": {"cross_regulation": 15, "no_fixed_value": 5, "number_deadline_amount": 15,
+                       "condition_or_exception": 15, "who_must_do_what": 10, "direct_fact": 15,
+                       "unanswerable_act_not_indexed": 14, "unanswerable_national_law": 7,
+                       "unanswerable_case_or_guidance": 5, "unanswerable_near_miss": 9},
+               "validation": {"cross_regulation": 11, "no_fixed_value": 4, "number_deadline_amount": 11,
+                              "condition_or_exception": 11, "who_must_do_what": 7, "direct_fact": 11,
+                              "unanswerable_act_not_indexed": 10, "unanswerable_national_law": 5,
+                              "unanswerable_case_or_guidance": 4, "unanswerable_near_miss": 6},
+               "final": {"cross_regulation": 24, "no_fixed_value": 8, "number_deadline_amount": 24,
+                         "condition_or_exception": 24, "who_must_do_what": 16, "direct_fact": 24,
+                         "unanswerable_act_not_indexed": 20, "unanswerable_national_law": 10,
+                         "unanswerable_case_or_guidance": 8, "unanswerable_near_miss": 12}}
+SPLIT_ACTS = {"dev": {"AIA": 24, "GDPR": 18, "MDR": 18}, "validation": {"AIA": 18, "GDPR": 13, "MDR": 13},
+              "final": {"AIA": 38, "GDPR": 29, "MDR": 29}}
+TOLERANCE = {"dev": 2, "validation": 2, "final": 3}
+PAIR_MINIMUM = {"dev": 2, "validation": 2, "final": 6}
+NEAREST_SHARE = 0.20
+# Review reasons are free text and may quote a question, so outside dev only these groups are printed.
+REASON_GROUPS = (("third draft from the same article", r"third draft|at most two per article|article rule"),
+                 ("not answered by the passage", r"not answered|does not answer|not in the passage|passage does not"),
+                 ("ambiguous or garbled", r"ambiguous|garbled|unclear"),
+                 ("trivial", r"trivial|answers itself"),
+                 ("duplicate", r"duplicate"),
+                 ("needs a lawyer's term", r"lawyer|legal term"),
+                 ("wrong type, type full", r"wrong type|type is full"))
+
+
+def reason_group(reason: str) -> str:
+    return next((name for name, pattern in REASON_GROUPS if re.search(pattern, reason, re.IGNORECASE)), "other")
+
+
+def answer_files(split: str, review: Path) -> list[Path]:
+    """The answer files of one split in file order: the draft batches, then Claude's questions."""
+    return sorted(review.glob(f"{split}_new_batch_*.answers.jsonl")) + [review / f"{split}_new_claude.answers.jsonl"]
+
+
+def block_problems(block: dict, drafts: dict[str, dict]) -> list[str]:
+    """What is wrong with one answer block before it is merged. The texts name fields, never the question."""
+    allowed = BLOCK_FIELDS | (set() if block.get("answerable") else UNANSWERABLE_BLOCK_FIELDS)
+    out = [f"unknown field {f}" for f in sorted(set(block) - allowed)]
+    review = block.get("review")
+    if not (isinstance(review, dict) and review.get("action") in ACTIONS and isinstance(review.get("reason"), str)
+            and (review["action"] == "keep" or review["reason"].strip())):
+        out.append(f"review needs an action of {ACTIONS}, and a reason unless it is keep")
+    elif review["action"] in USED and block.get("drafted_by") == MODEL:
+        draft = drafts.get(block["id"])
+        if draft is None or draft["result"] != "pass":
+            out.append("the block is not a passing draft")
+        elif (block["question"] == draft["parsed"]["question"]) != (review["action"] == "keep"):
+            out.append("a kept draft has another wording, or an edited one the same")
+    if block.get("drafted_by") not in (MODEL, "claude"):
+        out.append("drafted_by is neither the drafting model nor claude")
+    return out
+
+
+def to_question(block: dict, new_id: str, split: str, chunks: dict[str, dict]) -> dict:
+    """The v3 question of one used block. The acts of an answerable question are those of its gold units; the searches of
+    an unanswerable one are counted again on the corpus. `units` of the annotation holds gold and acceptable units (as
+    in migrate.py)."""
+    date = REVIEWED[split]
+    q = {"id": new_id, "split": split, "question": block["question"], "answerable": block["answerable"],
+         "type": block["type"], "regulations": [a for a in ACTS if any(u.startswith(f"{a}:") for u in block["gold_units"])]
+         if block["answerable"] else block.get("regulations", []),
+         "gold_units": block["gold_units"], "acceptable_units": block["acceptable_units"], "key_facts": block["key_facts"],
+         "reference_answer": block["reference_answer"], "no_fixed_value": block["no_fixed_value"],
+         "source": {"drafted_by": block["drafted_by"], "verified_by": "claude", "date": date}}
+    if not block["answerable"]:
+        q |= {"unanswerable_reason": block.get("unanswerable_reason", ""),
+              "grep_check": grep_check([g["pattern"] for g in block.get("grep_check", [])], chunks)}
+    units = block["gold_units"] + [u["unit"] for u in block["acceptable_units"]]
+    return q | {"annotations": {"primary": {"by": "claude", "date": date, "answerable": block["answerable"], "units": units}}}
+
+
+def strata(split: str, qs: list[dict]) -> list[str]:
+    """The checks of docs/EVAL.md section 3 on a whole split, as printable lines; failures start with 'FAIL'."""
+    tol, lines = TOLERANCE[split], []
+
+    def line(ok: bool, text: str) -> None:
+        lines.append(("ok   " if ok else "FAIL ") + text)
+    total = sum(SPLIT_TYPES[split].values())
+    line(len(qs) == total, f"split total {len(qs)}, fixed at {total}")
+    types = collections.Counter(q["type"] for q in qs)
+    for t, want in SPLIT_TYPES[split].items():
+        line(abs(types[t] - want) <= tol, f"type {t}: {types[t]}, target {want} +-{tol}")
+    single = [q for q in qs if q["answerable"] and len(q["regulations"]) == 1]
+    acts = collections.Counter(q["regulations"][0] for q in single)
+    for a, want in SPLIT_ACTS[split].items():
+        line(abs(acts[a] - want) <= tol, f"single-act answerable {a}: {acts[a]}, target {want} +-{tol}")
+    cross = [set(q["regulations"]) for q in qs if q["type"] == "cross_regulation"]
+    for i, a in enumerate(ACTS):
+        for b in ACTS[i + 1:]:
+            n = sum({a, b} <= r for r in cross)
+            line(n >= PAIR_MINIMUM[split], f"cross-regulation {a}-{b}: {n}, at least {PAIR_MINIMUM[split]}")
+    refusals = [q for q in qs if not q["answerable"]]
+    for a in ACTS:
+        n = sum(a in q["regulations"] for q in refusals)
+        line(n >= NEAREST_SHARE * len(refusals), f"nearest act {a}: {n} of {len(refusals)} unanswerable "
+             f"({n / len(refusals):.2f}), at least {NEAREST_SHARE:.2f}")
+    return lines
+
+
+def near_duplicates(questions: list[dict], embed=embedder) -> list[tuple[str, str, float]]:
+    """Pairs of questions (any split) with a cosine above DUPLICATE_COSINE, and the highest cosine of all as a last
+    pair with empty ids."""
+    import numpy as np
+    vectors = embed([q["question"] for q in questions])
+    sims = vectors @ vectors.T
+    np.fill_diagonal(sims, -1.0)
+    i, j = np.triu_indices(len(questions), 1)
+    pairs = [(questions[a]["id"], questions[b]["id"], float(sims[a, b])) for a, b in zip(i, j) if sims[a, b] > DUPLICATE_COSINE]
+    return pairs + [("", "", float(sims.max()))]
+
+
+def apply(chunks: list[dict], review: Path, out: Path, embed=embedder) -> int:
+    """Merge the used blocks into the v3 files, check them and write the files and the manifest. Returns the number of
+    problems; nothing is written when there is one. Prints counts, and ids and texts for dev only."""
+    by_id = {c["chunk_id"]: c for c in chunks}
+    bad, merged, notes = 0, {}, []
+    for split in SPLITS:
+        old = [q for q in read(out / f"{split}.jsonl") if not new_id_of(q["id"], split)]
+        drafts = {r["draft_id"]: r for r in read(review / f"{split}_new_drafts.jsonl")}
+        blocks = [(path.name, b) for path in answer_files(split, review) for b in read(path)]
+        wrong = []
+        if len(old) != OLD_COUNTS[split]:
+            wrong.append(("-", f"{len(old)} older questions, expected {OLD_COUNTS[split]}"))
+        batch_ids = [b["id"] for name, b in blocks if name != f"{split}_new_claude.answers.jsonl"]
+        passing = [r["draft_id"] for r in drafts.values() if r["result"] == "pass"]
+        if batch_ids != passing:
+            wrong.append(("-", f"the batch answers are not one block per passing draft in draw order "
+                               f"({len(batch_ids)} blocks, {len(passing)} passing drafts)"))
+        if len({b["id"] for _, b in blocks}) != len(blocks):
+            wrong.append(("-", "a block id is used twice"))
+        for _, b in blocks:
+            wrong += [(b.get("id", "?"), t) for t in block_problems(b, drafts)]
+        used = [b for _, b in blocks if b.get("review", {}).get("action") in USED]
+        prefix, first, count = NEW_IDS[split]
+        if len(used) != count:
+            wrong.append(("-", f"{len(used)} blocks are kept or edited, expected {count}"))
+        new = []
+        for n, b in enumerate(used, first):
+            q = to_question(b, f"{prefix}{n:02d}", split, by_id)
+            new.append((b, q))
+            wrong += [(f"{q['id']} ({b['id']})", t) for t in problems(q, set(by_id))]
+            if not b["answerable"]:
+                noted = [g.get("hits") for g in b.get("grep_check", [])]
+                if noted != [g["hits"] for g in q["grep_check"]]:
+                    notes.append((split, q["id"], "a grep_check count differs from the recount; the recount is kept"))
+        if clash := {q["id"] for _, q in new} & {q["id"] for q in old}:
+            wrong.append(("-", f"{len(clash)} new ids are already used"))
+        merged[split] = (old, new, blocks, drafts)
+        bad += len(wrong)
+        report_apply(split, old, new, blocks, drafts, wrong)
+    for split, sid, text in notes:
+        print(f"note, {split}: " + (f"{sid}: {text}" if split == "dev" else text))
+    everything = [q for old, new, _, _ in merged.values() for q in old + [q for _, q in new]]
+    pairs = near_duplicates(everything, embed)
+    *close, (_, _, highest) = pairs
+    dev_ids = {q["id"] for q in merged["dev"][0]} | {q["id"] for _, q in merged["dev"][1]}
+    print(f"bge-base cosine over all {len(everything)} questions: highest {highest:.4f}, pairs above {DUPLICATE_COSINE}: "
+          f"{len(close)}" + "".join(f"\n  {a} {b} {c:.4f}" for a, b, c in close if {a, b} <= dev_ids))
+    bad += len(close)
+    for split, (old, new, _, _) in merged.items():
+        lines = strata(split, old + [q for _, q in new])
+        print(f"{split} strata (docs/EVAL.md section 3):\n  " + "\n  ".join(lines))
+        bad += sum(x.startswith("FAIL") for x in lines)
+    if bad:
+        return bad
+    manifest = {"dataset": DATASET, "status": "draft, before second annotation", "date": max(REVIEWED.values()), "files": {}}
+    for split, (old, new, _, _) in merged.items():
+        qs = old + [q for _, q in new]
+        path = out / f"{split}.jsonl"
+        path.write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in qs), encoding="utf-8")
+        answerable = sum(q["answerable"] for q in qs)
+        manifest["files"][path.name] = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "questions": len(qs),
+                                        "answerable": answerable, "unanswerable": len(qs) - answerable}
+        (review / f"{split}_new_ids.jsonl").write_text(
+            "".join(json.dumps({"id": q["id"], "block": b["id"]}) + "\n" for b, q in new), encoding="utf-8")
+        try:   # final_exam only lets the loader read the sealed file back; nothing is scored
+            load_questions(path, final_exam=split == "final", chunk_ids=set(by_id), schema="v3")
+            print(f"{path.name}: {len(qs)} questions loaded without a problem")
+        except SystemExit as e:   # the message has ids
+            bad += 1
+            print(f"{path.name}: refused by the loader" + (f": {e}" if split == "dev" else ""))
+    (out / "MANIFEST.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    return bad
+
+
+def new_id_of(qid: str, split: str) -> bool:
+    """True for an id that apply gives to a new question of this split (so a second apply replaces them)."""
+    prefix, first, count = NEW_IDS[split]
+    return bool(re.fullmatch(rf"{prefix}\d\d+", qid)) and first <= int(qid[1:]) < first + count
+
+
+def report_apply(split: str, old: list[dict], new: list[tuple[dict, dict]], blocks: list[tuple[str, dict]],
+                 drafts: dict[str, dict], wrong: list[tuple[str, str]]) -> None:
+    """Counts per split; ids and texts for dev only."""
+    qs = [q for _, q in new]
+    filters = collections.Counter(r["result"] for r in drafts.values())
+    actions = collections.Counter((b["drafted_by"] == MODEL, b["review"]["action"]) for _, b in blocks if "review" in b)
+    print(f"{split}: {len(old)} older + {len(qs)} new = {len(old) + len(qs)} questions"
+          + (f" ({qs[0]['id']}-{qs[-1]['id']})" if qs else ""))
+    print(f"  drafts: {len(drafts)}, filters: " + ", ".join(f"{k} {v}" for k, v in sorted(filters.items())))
+    print("  review of passing drafts: " + ", ".join(f"{a} {actions[(True, a)]}" for a in ACTIONS)
+          + f"; Claude's questions: keep {actions[(False, 'keep')]}, other {sum(v for (m, a), v in actions.items() if not m and a != 'keep')}")
+    rejected = [b["review"]["reason"] for _, b in blocks if b.get("review", {}).get("action") == "reject"]
+    groups = collections.Counter(reason_group(r) for r in rejected)
+    print("  rejected by reason: " + (", ".join(f"{k} {v}" for k, v in groups.most_common()) or "none"))
+    if split == "dev":
+        print("".join(f"    {b['id']}: {b['review']['reason']}\n" for _, b in blocks
+                      if b.get("review", {}).get("action") == "reject"), end="")
+    print("  new by author: " + ", ".join(f"{k} {v}" for k, v in sorted(collections.Counter(q["source"]["drafted_by"] for q in qs).items())))
+    print("  new by type: " + ", ".join(f"{t} {n}" for t, n in sorted(collections.Counter(q["type"] for q in qs).items())))
+    print("  new by act: " + ", ".join(f"{'-'.join(k)} {n}" for k, n in sorted(collections.Counter(
+        tuple(q["regulations"]) for q in qs).items())))
+    # the texts name fields and unit ids, never the question, so outside dev they are printed without ids
+    kinds = [f"{i}: {t}" for i, t in wrong] if split == "dev" else [
+        f"{n} x {t}" for t, n in collections.Counter(t for _, t in wrong).most_common()]
+    print(f"  problems: {len(wrong)}" + "".join(f"\n    {k}" for k in kinds))
+
+
 def print_sample(samples: dict[str, list[dict]], n_pool: int, n_articles: int) -> None:
     print(f"pool: {n_pool} passages in {n_articles} articles and annexes")
     for split, rows in samples.items():
@@ -375,14 +618,15 @@ def print_sample(samples: dict[str, list[dict]], n_pool: int, n_articles: int) -
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=("sample", "draft"))
+    ap.add_argument("command", choices=("sample", "draft", "apply"))
     ap.add_argument("--split", choices=SPLITS)
     args = ap.parse_args()
     if args.command == "draft" and not args.split:
         ap.error("draft needs --split")
     try:
         chunks = read(CHUNKS)
-        questions = [q for s in SPLITS for q in read(V3 / f"{s}.jsonl")]
+        # the older questions only: after apply, the new ones would change the pool and so the seeded sample
+        questions = [q for s in SPLITS for q in read(V3 / f"{s}.jsonl") if not new_id_of(q["id"], s)]
         if args.command == "sample":
             samples = sample(chunks, questions)
             REVIEW.mkdir(parents=True, exist_ok=True)
@@ -393,12 +637,16 @@ def main() -> None:
             print(f"existing questions: {len(questions)}, units excluded: {len(existing_units(questions))}")
             print_sample(samples, len(passages), len({c["article_key"] for c in passages}))
             code = 0
+        elif args.command == "apply":
+            bad = apply(chunks, REVIEW, V3)
+            print(f"{bad} problems: nothing written" if bad else f"ok: the three v3 files and MANIFEST.json ({DATASET}) are written")
+            code = 1 if bad else 0
         else:
             code = draft(args.split, chunks, questions, REVIEW)
     except SystemExit:
         raise
     except Exception as e:   # its message could quote a validation or final question
-        if args.split == "dev":
+        if args.split == "dev" and args.command == "draft":
             raise
         tb = e.__traceback__
         while tb.tb_next:

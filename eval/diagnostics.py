@@ -11,7 +11,8 @@ reproduce the stored context of B. The stored answers (eval/results/) are not in
 Every metric is printed next to the article-level value of protocol v2. Those measure something easier: any paragraph of an
 expected article counts as found.
 
-A question is scored from `results`: for each rank, the list of chunk ids that the result adds to the context.
+Questions without a stored answer of both setups (those added after the setups ran) are skipped, and their number is
+printed. A question is scored from `results`: for each rank, the list of chunk ids that the result adds to the context.
 """
 import argparse
 import collections
@@ -112,9 +113,20 @@ def article_level(rows: list[dict], ranked: dict[str, list[str]], chunks: dict[s
             "citation_precision": "citation correctness " + stats.rate(*scores(rows, chunks)["citation_correctness"])["text"]}
 
 
-def stored_rows(name: str, questions: list[dict]) -> dict[str, dict]:
+def stored(name: str) -> dict[str, dict]:
+    return {r["id"]: r for r in map(json.loads, (RESULTS / SETUPS[name]).open())}
+
+
+def with_answers(questions: list[dict], answered: list[set[str]]) -> tuple[list[dict], list[str]]:
+    """The questions that every setup has a stored answer for, and the ids of the others. Questions added to the gold
+    after the setups ran (dataset v3.0-draft.3) have none; they are scored when the setups run again."""
+    keep = [q for q in questions if all(q["id"] in ids for ids in answered)]
+    return keep, [q["id"] for q in questions if q not in keep]
+
+
+def stored_rows(name: str, questions: list[dict], rows: dict[str, dict] | None = None) -> dict[str, dict]:
     """The stored answers of a setup to these questions. A metric needs a response to every question."""
-    rows = {r["id"]: r for r in map(json.loads, (RESULTS / SETUPS[name]).open())}
+    rows = stored(name) if rows is None else rows
     if missing := [q["id"] for q in questions if q["id"] not in rows]:
         raise SystemExit(f"setup {name} has no stored answer for {missing}")
     if changed := [q["id"] for q in questions if rows[q["id"]]["question"] != q["question"]]:
@@ -128,8 +140,12 @@ def main() -> None:
     args = ap.parse_args()
     chunks = load_chunks("legal_unit")
     units = unit_chunks(chunks)
-    questions = [q for q in load_questions(DEV, chunk_ids=set(chunks), schema="v3") if q["answerable"]]
-    rows = {name: stored_rows(name, questions) for name in ("A", "B")}
+    answerable = [q for q in load_questions(DEV, chunk_ids=set(chunks), schema="v3") if q["answerable"]]
+    saved = {name: stored(name) for name in ("A", "B")}
+    questions, skipped = with_answers(answerable, [set(r) for r in saved.values()])
+    print(f"dev: {len(answerable)} answerable questions, {len(questions)} with stored answers of A and B, "
+          f"{len(skipped)} skipped (no stored answer)" + (f": {', '.join(skipped)}" if skipped else ""))
+    rows = {name: stored_rows(name, questions, saved[name]) for name in ("A", "B")}
     if any(a[f] != rows["B"][i][f] for i, a in rows["A"].items() for f in SAME_RETRIEVAL):
         raise SystemExit("setups A and B do not have the same retrieval settings")
     ranked = {i: r["context"] for i, r in rows["A"].items()}

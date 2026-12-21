@@ -1,25 +1,25 @@
 {
- "dataset": "v3.0-draft.2",
+ "dataset": "v3.0-draft.3",
  "status": "draft, before second annotation",
- "date": "2026-12-16",
+ "date": "2026-12-21",
  "files": {
   "dev.jsonl": {
-   "sha256": "1259ed642b97a1994196b98796c76705caa8aaee6d5899cd664635d88aba1bb6",
-   "questions": 65,
-   "answerable": 40,
-   "unanswerable": 25
+   "sha256": "d334e24caff4f3dce36b130aee3791df4f7a2b067005ad43dbd0c76c76d19454",
+   "questions": 110,
+   "answerable": 75,
+   "unanswerable": 35
   },
   "validation.jsonl": {
-   "sha256": "afeb10fd0a8a8e69aff01b49bb395f6921c814f1d4ce919dfc2a8e1237c88e15",
-   "questions": 50,
-   "answerable": 38,
-   "unanswerable": 12
+   "sha256": "6983a9a7de4f47e24432e800d30ae6e18e195837004f5df58d6b7c5868b212fd",
+   "questions": 80,
+   "answerable": 55,
+   "unanswerable": 25
   },
   "final.jsonl": {
-   "sha256": "dd52f2e76ce90842ca03d9359f30036b8e4cb55d409f5e3cfd26c4b1dc3f2a71",
-   "questions": 30,
-   "answerable": 20,
-   "unanswerable": 10
+   "sha256": "747c5030a71f6c50eb0e3f668690752e03b20e04c44e77da64e11fdff456ebb0",
+   "questions": 170,
+   "answerable": 120,
+   "unanswerable": 50
   }
  }
 }

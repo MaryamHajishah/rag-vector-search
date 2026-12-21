@@ -113,3 +113,11 @@ def test_apply_writes_nothing_on_a_problem_and_names_only_dev_ids(tmp_path, monk
 def test_apply_needs_one_answer_per_question_and_no_other_field(tmp_path, monkeypatch):
     review, out = annotated(tmp_path, monkeypatch, {"dev_batch_02": {"id": "r03"}, "final_batch_01": {"split": "dev"}})
     assert M.apply(CHUNKS, review, out) == 2
+
+
+def test_apply_refuses_to_overwrite_a_later_dataset(tmp_path, monkeypatch):
+    review, out = annotated(tmp_path, monkeypatch, {})
+    out.mkdir()
+    (out / "MANIFEST.json").write_text(json.dumps({"dataset": "v3.0-draft.3"}))
+    with pytest.raises(SystemExit, match="later dataset"):
+        M.apply(CHUNKS, review, out)

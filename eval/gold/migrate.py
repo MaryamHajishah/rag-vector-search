@@ -271,6 +271,8 @@ def merge_split(split: str, chunks: dict[str, dict], review: Path) -> tuple[list
 def apply(chunks: dict[str, dict], review: Path, out: Path) -> int:
     """Merge, validate and write the three files and the manifest. Returns the number of problems; nothing is written
     when an answer has one."""
+    if (out / "MANIFEST.json").exists() and json.loads((out / "MANIFEST.json").read_text())["dataset"] != "v3.0-draft.2":
+        raise SystemExit("eval/gold/v3 holds a later dataset than this script makes (new_questions.py apply added to it)")
     merged = {split: merge_split(split, chunks, review) for split in SPLITS}
     if bad := sum(n for _, n in merged.values()):
         return bad
