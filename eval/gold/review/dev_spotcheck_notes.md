@@ -1,32 +1,32 @@
 | id | Gemini | Mari | note |
 |---|---|---|---|
-| d05 |  |  |  |
-| q29 |  |  |  |
-| q61 |  |  |  |
-| q99 |  |  |  |
-| q21 |  |  |  |
-| q55 |  |  |  |
-| r04 |  |  |  |
-| d33 |  |  |  |
-| d38 |  |  |  |
-| q51 |  |  |  |
-| d22 |  |  |  |
-| q85 |  |  |  |
-| q67 |  |  |  |
-| q57 |  |  |  |
-| q01 |  |  |  |
-| d25 |  |  |  |
-| q19 |  |  |  |
-| q13 |  |  |  |
-| d36 |  |  |  |
-| q37 |  |  |  |
-| d30 |  |  |  |
-| r14 |  |  |  |
-| q77 |  |  |  |
-| d39 |  |  |  |
-| d17 |  |  |  |
-| d44 |  |  |  |
-| q17 |  |  |  |
-| r09 |  |  |  |
-| q25 |  |  |  |
-| d15 |  |  |  |
+| d05 | OK: The reference answer accurately states the 60-day decision deadline from notification for national measures involving prohibited AI practices under AI Act Article 81(1). | pasted, no own comment |  |
+| q29 | PROBLEM: The reference answer drops the "high-risk AI system" condition from AI Act Article 11(2), and the passages do not establish that every safety component of a medical device is high-risk (which under AI Act Article 6(1) also requires third-party conformity assessment). | pasted, no own comment | adjudicated: gold units added, reference answer corrected |
+| q61 | PROBLEM: The reference answer calls Annex III point 2 "critical-infrastructure systems" even though the passages never define point 2, and it omits both the Article 71(4) access restriction for Article 60 entries and the "putting into service" trigger in Article 49(1) and (3). | pasted, no own comment | adjudicated: key facts or reference answer corrected |
+| q99 | OK: None of the three EU acts sets a retention period in years for hospital patient records in Germany. | pasted, no own comment |  |
+| q21 | PROBLEM: The reference answer leaves out the MDR Article 87(1)(a) exception for documented expected side-effects, the Article 87(1) exclusion of investigational devices, and the Article 88(1) requirement that trend-reported health or safety risks be unacceptable when weighed against the intended benefits. | pasted, no own comment | adjudicated: key facts or reference answer corrected |
+| q55 | OK: The reference answer faithfully reflects the prohibited misleading advertising claims listed in MDR Article 7(a) to (d) without adding unsupported facts or omitting required conditions. | pasted, no own comment |  |
+| r04 | OK: None of the three EU acts specifies fines for gatekeepers under the Digital Markets Act. | pasted, no own comment |  |
+| d33 | OK: The reference answer accurately addresses the premise by stating that no minimum record count is set and summarizing the qualitative and statistical dataset criteria in AI Act Article 10(3). | pasted, no own comment |  |
+| d38 | OK: None of the three EU acts provides a live count of high-risk AI systems registered in the EU database. | pasted, no own comment |  |
+| q51 | OK: The reference answer accurately states both the high-risk breach notification rule in GDPR Article 34(1) and the encryption condition in Article 34(3)(a) that the data be rendered unintelligible to unauthorised persons. | pasted, no own comment |  |
+| d22 | OK: The reference answer accurately states both the periodic review at least every four years under GDPR Article 45(3) and the Commission's ongoing monitoring duty under Article 45(4). | pasted, no own comment |  |
+| q85 | OK: None of the three EU acts governs whether an industrial machine manufacturer must share sensor data with an owner-chosen repair shop, which falls under the Data Act. | pasted, no own comment |  |
+| q67 | PROBLEM: The reference answer omits the MDR Article 64(1) threshold condition that incapacitated subjects must not have previously given or refused consent before incapacity, and by merging both groups it drops the alternative conditions for minors in Article 65(e) and (f) such as studies that can only be carried out on minors. | pasted, no own comment | adjudicated: key facts or reference answer corrected |
+| q57 | OK: The reference answer accurately covers the Annex VI internal-control conformity assessment, the written EU declaration of conformity retained for 10 years, and the CE marking requirements from the provided AI Act passages. | pasted, no own comment |  |
+| q01 | PROBLEM: The reference answer omits the AI Act Article 5(1)(g) exception for labelling or filtering lawfully acquired biometric datasets and categorising biometric data in law enforcement, and it narrows "causes or is reasonably likely to cause significant harm" in Article 5(1)(a) and (b) to "causing significant harm". | pasted, no own comment | adjudicated: reference answer corrected |
+| d25 | OK: The reference answer accurately states the definition of the high-risk AI risk management system given in AI Act Article 9(2) without adding unsupported claims or omitting required conditions. | pasted, no own comment |  |
+| q19 | PROBLEM: The reference answer omits mandatory conditions from the GDPR Article 49(1) derogations, notably that vital interests apply only when the data subject is physically or legally incapable of consenting, that contract necessity is limited to contracts with or in the interest of the data subject, and that informed consent requires notice of the risks of lacking adequacy and safeguards. | pasted, no own comment | adjudicated: key fact corrected, Article 49(1) second subparagraph added, reference answer corrected |
+| q13 | OK: The reference answer accurately states the MDR Article 15(1) requirement to have a person responsible for regulatory compliance within the organisation along with the Article 15(2) exception for micro and small enterprises. | pasted, no own comment |  |
+| d36 | OK: None of the three EU acts sets the General Product Safety Regulation deadline for an online marketplace to act on an authority's product removal order. | pasted, no own comment |  |
+| q37 | OK: None of the three EU acts states what California's privacy law provides regarding the sale of personal data. | pasted, no own comment |  |
+| d30 | OK: The reference answer accurately states both the MDR Article 89(1) investigation, risk assessment, cooperation, and non-alteration duties and the GDPR Article 9(2)(i) public-health exception with its legal-basis and safeguard conditions. | pasted, no own comment |  |
+| r14 | OK: None of the three EU acts states when the proposed AI Liability Directive would presume a defendant was at fault. | pasted, no own comment |  |
+| q77 | PROBLEM: The reference answer drops the "high-risk AI system" condition from AI Act Article 43(3), and the provided passages do not include Annex I Section A to establish that the MDR is covered by Article 43(3). | pasted, no own comment | adjudicated: gold units added, reference answer corrected |
+| d39 | OK: None of the three EU acts specifies a minimum number of people required to test a high-risk AI system in real-world conditions. | pasted, no own comment |  |
+| d17 | OK: The reference answer accurately covers the general one-month ceiling and the first-communication and first-disclosure deadlines in GDPR Article 14(3)(a) to (c) without adding unsupported facts or omitting required conditions. | pasted, no own comment |  |
+| d44 | OK: None of the three EU acts identifies which notified body has issued the most certificates under the MDR. | pasted, no own comment |  |
+| q17 | PROBLEM: The reference answer introduces "text-and-data-mining opt-outs", which the passages never mention (citing only a reservation of rights under Article 4(3) of Directive (EU) 2019/790), and omits reporting possible corrective measures and notifying national competent authorities where appropriate under AI Act Article 55(1)(c). | pasted, no own comment | adjudicated: key facts or reference answer corrected |
+| r09 | OK: None of the three EU acts sets the validity period of an EU-type examination certificate issued under the Radio Equipment Directive. | pasted, no own comment |  |
+| q25 | PROBLEM: The reference answer omits the AI Act Article 86(1) condition that the decision must produce legal effects or similarly significantly affect the person in a way they consider to have an adverse impact on their health, safety or fundamental rights, as well as the Annex III financial-fraud exception and the GDPR Article 22(2)(b) requirement that law-authorised decisions include suitable safeguards. | pasted, no own comment | adjudicated: key facts or reference answer corrected |
+| d15 | OK: The reference answer accurately states the 30-day deadline after adoption for notifying the Commission of national rules on real-time remote biometric identification for law enforcement under AI Act Article 5(5). | pasted, no own comment |  |
