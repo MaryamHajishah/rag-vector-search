@@ -32,4 +32,5 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0023](0023-question-drafting-model.md) | Drafting model for new questions: Qwen3.8 27B on Groq | accepted | 2026-12-19 |
 | [0024](0024-second-annotation-agreement-gate.md) | Second annotation of the gold: candidates, instructions and agreement gate | accepted | 2026-12-21 |
 | [0025](0025-gemini-check-of-the-gold.md) | Gemini check of every answerable gold question before the freeze | accepted | 2026-12-22 |
-| [0026](0026-chatgpt-checks-of-the-gold.md) | ChatGPT checks of the gold after the Gemini check | proposed | 2026-12-22 |
+| [0026](0026-chatgpt-checks-of-the-gold.md) | ChatGPT checks of the gold after the Gemini check | accepted | 2026-12-22 |
+| [0027](0027-gold-dataset-v3-frozen.md) | Gold dataset v3.0 frozen | proposed | 2026-12-22 |

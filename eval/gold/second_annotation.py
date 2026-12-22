@@ -6,6 +6,7 @@
     python eval/gold/second_annotation.py agree                  # both kappas per split and pooled, the gate, a run record
     python eval/gold/second_annotation.py disagreements          # one file per split for the adjudication
     python eval/gold/second_annotation.py spotcheck              # 30 dev questions for the project owner
+    python eval/gold/second_annotation.py apply                  # both annotations and the adjudication into the v3 files
 
 candidates (needs `make up`) takes every gold and acceptable unit of a question, fills up to CANDIDATES with the best
 units of the fused chunk ranking (the lists and weights of the article mode, without its recital factor and without one
@@ -17,8 +18,14 @@ the asked JSON, or does not name every passage exactly once, is asked once more 
 whose answerability and marks contradict each other is stored as given, as `inconsistent`. Every row keeps the hash of
 its request, so rows made from other candidates, another question text or another prompt stop the script.
 
+apply adds `annotations.secondary` to every question (null for an invalid reply, which has no labels) and, for every
+question with a block in <split>_adjudication.answers.jsonl, `annotations.adjudicated` and the block's replacement
+fields. The primary annotation stays as it was. It counts the searches of every unanswerable question again, validates
+every question, checks the strata of docs/EVAL.md section 3 and the near duplicates, and writes nothing if a check
+fails. Run again, it gives the same files.
+
 Files in eval/gold/review/: <split>_candidates.jsonl, <split>_second.jsonl, <split>_second_disagreements.md,
-dev_spotcheck.md and dev_spotcheck_notes.md. Only counts and agreement numbers are printed for validation and final, and
+<split>_adjudication.answers.jsonl, dev_spotcheck.md and dev_spotcheck_notes.md. Only counts and agreement numbers are printed for validation and final, and
 an unexpected error is reported without its message, because it could quote a question.
 """
 import argparse
@@ -32,13 +39,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from rvs.eval.runs import record, sha256
-from rvs.eval.schema import CHUNKS, SPLITS
+from rvs.eval.schema import CHUNKS, SPLITS, UNANSWERABLE_ONLY, load_questions, problems
 from rvs.llm import client
 from rvs.retrieve import article, bm25
 
 sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1])]   # sibling scripts, not packages
 import stats  # noqa: E402
-from new_questions import apportion, read  # noqa: E402
+from migrate import grep_check  # noqa: E402
+from new_questions import DUPLICATE_COSINE, apportion, embedder, near_duplicates, read, strata  # noqa: E402
 
 GOLD = Path(__file__).resolve().parent
 REVIEW = GOLD / "review"
@@ -433,9 +441,157 @@ def spotcheck(texts: dict[str, str]) -> None:
         print(f"  part {n}: {', '.join(q['id'] for q in part)}")
 
 
+# ---------- apply ----------
+
+BEFORE, AFTER = "v3.0-draft.3", "v3.0-rc.1"     # the dataset this reads, the one it writes
+STATUS = "adjudicated, before freeze"
+ADJUDICATED_ON = "2026-12-22"   # the day the adjudication files were last changed (ChatGPT checks, record 0026)
+SOURCES = ("second_annotation", "spotcheck", "condition_sweep", "gemini_check", "chatgpt_check")
+BLOCK_FIELDS = {"id", "source", "answerable", "units", "reason"}
+GOLD_FIELDS = {"gold_units", "acceptable_units", "key_facts", "reference_answer", "type", "regulations", "no_fixed_value"}
+
+
+def block_problems(block: dict, q: dict | None) -> list[str]:
+    """What is wrong with one adjudication block before it is applied. The texts name fields, never the question."""
+    if q is None:
+        return ["the block names no question of this split"]
+    out = [f"unknown field {f}" for f in sorted(set(block) - BLOCK_FIELDS - {"gold"})]
+    out += [f"missing field {f}" for f in sorted(BLOCK_FIELDS - set(block))]
+    if out:
+        return out
+    if block["source"] not in SOURCES:
+        out.append(f"source {block['source']!r} is not one of {SOURCES}")
+    if type(block["answerable"]) is not bool or type(block["units"]) is not list:
+        out.append("answerable must be true or false and units a list")
+    if not isinstance(block["reason"], str) or not block["reason"].strip():
+        out.append("the reason is empty")
+    if "gold" in block:
+        gold = block["gold"]
+        need = GOLD_FIELDS | (set() if block["answerable"] else set(UNANSWERABLE_ONLY))
+        allowed = need | {"question"} | set(UNANSWERABLE_ONLY)
+        if not isinstance(gold, dict) or need - set(gold) or set(gold) - allowed:
+            out.append(f"gold needs exactly {sorted(need)}, and may add question")
+        elif "question" in gold and (not isinstance(gold["question"], str) or not gold["question"].strip()):
+            out.append("a reworded question is empty")
+    elif block["answerable"] != q["answerable"]:
+        out.append("the answerability changes, but the block has no gold")
+    return out
+
+
+def adjudicated(q: dict, block: dict, chunks: dict[str, dict]) -> dict:
+    """The question with the block's replacement fields and `annotations.adjudicated`. An answerable question loses the
+    fields of unanswerable ones; an unanswerable one gets its searches from the block, counted again later."""
+    out = dict(q)
+    if gold := block.get("gold"):
+        out |= gold | {"answerable": block["answerable"]}
+        if block["answerable"]:
+            out = {k: v for k, v in out.items() if k not in UNANSWERABLE_ONLY}
+    out["annotations"] = out["annotations"] | {"adjudicated": {
+        "by": "claude", "date": ADJUDICATED_ON, "answerable": block["answerable"], "units": block["units"],
+        "reason": block["reason"]}}
+    return out
+
+
+def secondary(row: dict) -> dict | None:
+    """The second annotation as the schema keeps it; None for an invalid reply, which labelled nothing."""
+    if row["status"] == "invalid":
+        return None
+    return {"by": row["model"], "date": row["date"], "answerable": row["answerable"], "units": row["units"]}
+
+
+def apply_split(split: str, chunks: dict[str, dict], review: Path) -> tuple[list[dict], dict, list[tuple[str, str]]]:
+    """(questions after the adjudication, counts, problems as (id, text)) of one split."""
+    qs = questions(split)
+    rows = read(review / f"{split}_second.jsonl")
+    blocks = read(review / f"{split}_adjudication.answers.jsonl")
+    wrong = []
+    if [r["id"] for r in rows] != [q["id"] for q in qs]:
+        wrong.append(("-", "the second annotation is not one row per question in file order"))
+    ids = collections.Counter(b.get("id") for b in blocks)
+    wrong += [(i, "more than one block") for i, n in ids.items() if n > 1]
+    by_id = {q["id"]: q for q in qs}
+    for b in blocks:
+        wrong += [(str(b.get("id")), t) for t in block_problems(b, by_id.get(b.get("id")))]
+    if wrong:
+        return qs, {}, wrong
+    second = {r["id"]: r for r in rows}
+    block_of = {b["id"]: b for b in blocks}
+    out, recounted = [], 0
+    for q in qs:
+        base = q | {"annotations": {"primary": q["annotations"]["primary"], "secondary": secondary(second[q["id"]])}}
+        new = adjudicated(base, block_of[q["id"]], chunks) if q["id"] in block_of else base
+        if not new["answerable"]:
+            searches = grep_check([g["pattern"] for g in new["grep_check"]], chunks)
+            recounted += searches != new["grep_check"]
+            new["grep_check"] = searches
+        if q["id"] in block_of:
+            units = new["gold_units"] + [a["unit"] for a in new["acceptable_units"]]
+            if block_of[q["id"]]["units"] != units:
+                wrong.append((q["id"], "the block's units are not the gold and acceptable units after the decision"))
+        wrong += [(q["id"], t) for t in problems(new, set(chunks))]
+        out.append(new)
+    primary = {q["id"]: q["annotations"]["primary"]["answerable"] for q in qs}
+    counts = {"questions": len(out), "secondary": sum(q["annotations"]["secondary"] is not None for q in out),
+              "adjudicated": len(blocks), "gold kept": sum("gold" not in b for b in blocks),
+              "gold changed": sum("gold" in b for b in blocks),
+              "question reworded": sum("question" in b.get("gold", {}) for b in blocks),
+              "answerability changed": sum(b["answerable"] != primary[b["id"]] for b in blocks),
+              "searches recounted with another result": recounted,
+              "by source": dict(collections.Counter(b["source"] for b in blocks))}
+    return out, counts, wrong
+
+
+def report_split(split: str, counts: dict, wrong: list[tuple[str, str]]) -> None:
+    """Counts; ids only for dev (the problem texts name fields and unit ids, never a question)."""
+    if counts:
+        print(f"{split}: " + ", ".join(f"{k} {v}" for k, v in counts.items() if k != "by source")
+              + " | by source: " + ", ".join(f"{s} {counts['by source'].get(s, 0)}" for s in SOURCES))
+    kinds = [f"{i}: {t}" for i, t in wrong] if split == "dev" else [
+        f"{n} x {t}" for t, n in collections.Counter(t for _, t in wrong).most_common()]
+    print(f"  problems: {len(wrong)}" + "".join(f"\n    {k}" for k in kinds))
+
+
+def apply(chunks: dict[str, dict], review: Path, out: Path, embed=embedder) -> int:
+    """Apply both annotations and the adjudication, check, and write the three files and the manifest. Returns the number
+    of problems; nothing is written when there is one."""
+    if (version := dataset()["dataset"]) not in (BEFORE, AFTER):
+        raise SystemExit(f"eval/gold/v3 holds dataset {version}; apply reads {BEFORE} (or its own {AFTER})")
+    merged, bad = {}, 0
+    for split in SPLITS:
+        qs, counts, wrong = apply_split(split, chunks, review)
+        report_split(split, counts, wrong)
+        merged[split] = qs
+        bad += len(wrong)
+    everything = [q for qs in merged.values() for q in qs]
+    *close, (_, _, highest) = near_duplicates(everything, embed)
+    dev_ids = {q["id"] for q in merged["dev"]}
+    print(f"bge-base cosine over all {len(everything)} questions: highest {highest:.4f}, pairs above {DUPLICATE_COSINE}: "
+          f"{len(close)}" + "".join(f"\n  {a} {b} {c:.4f}" for a, b, c in close if {a, b} <= dev_ids))
+    bad += len(close)
+    for split, qs in merged.items():
+        lines = strata(split, qs)
+        print(f"{split} strata (docs/EVAL.md section 3): {sum(x.startswith('ok') for x in lines)} of {len(lines)} ok"
+              + "".join(f"\n  {x}" for x in lines if x.startswith("FAIL")))
+        bad += sum(x.startswith("FAIL") for x in lines)
+    if bad:
+        return bad
+    manifest = {"dataset": AFTER, "status": STATUS, "date": ADJUDICATED_ON, "files": {}}
+    for split, qs in merged.items():
+        path = out / f"{split}.jsonl"
+        write_rows(path, qs)
+        answerable = sum(q["answerable"] for q in qs)
+        manifest["files"][path.name] = {"sha256": sha256(path), "questions": len(qs), "answerable": answerable,
+                                        "unanswerable": len(qs) - answerable}
+    (out / "MANIFEST.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    for split in SPLITS:   # final_exam only lets the loader read the sealed file back; nothing is scored
+        load_questions(out / f"{split}.jsonl", final_exam=split == "final", chunk_ids=set(chunks), schema="v3")
+    print(f"MANIFEST.json: {AFTER}, " + ", ".join(f"{n} {f['sha256']}" for n, f in manifest["files"].items()))
+    return 0
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=("candidates", "annotate", "agree", "disagreements", "spotcheck"))
+    ap.add_argument("command", choices=("candidates", "annotate", "agree", "disagreements", "spotcheck", "apply"))
     ap.add_argument("--split", choices=SPLITS, help="annotate only")
     ap.add_argument("--ids", nargs="+", help="annotate only, dev only: these questions, with the replies printed")
     args = ap.parse_args()
@@ -444,9 +600,14 @@ def main() -> None:
     if args.ids and args.split != "dev":
         ap.error("--ids prints replies, so it is for dev only")
     try:
-        texts = {c["chunk_id"]: c["text"] for c in read(CHUNKS)}
+        chunks = {c["chunk_id"]: c for c in read(CHUNKS)}
+        texts = {cid: c["text"] for cid, c in chunks.items()}
         code = 0
-        if args.command == "candidates":
+        if args.command == "apply":
+            bad = apply(chunks, REVIEW, V3)
+            print(f"{bad} problems: nothing written" if bad else f"ok: the three v3 files and MANIFEST.json ({AFTER}) are written")
+            code = 1 if bad else 0
+        elif args.command == "candidates":
             candidates(set(texts), ranker())
         elif args.command == "annotate":
             code = annotate(args.split, texts, args.ids)

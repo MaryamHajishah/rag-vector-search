@@ -300,7 +300,8 @@ Gold:
    are the pairs of question and candidate passage, marked "states the answer" or not, on the questions that both
    annotators call answerable. Gold and acceptable units count alike.
 4. Claude adjudicates every disagreement with the passage text in front of it and writes the reason.
-5. The project owner spot-checks 30 dev questions with Gemini.
+5. The project owner spot-checks 30 dev questions with Gemini; before the freeze every answerable question is checked the
+   same way, and the primary annotator decides each flag against the unit text (records 0025 and 0026).
 
 Both kappas must be at least 0.6 before the dataset is frozen. If one is lower, the annotation rules are corrected and
 the annotation is repeated.

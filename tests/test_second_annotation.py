@@ -285,3 +285,133 @@ def test_spot_check_notes_are_never_overwritten(gold, monkeypatch):
     S.spotcheck(TEXTS)
     assert notes.read_text() == "my notes"
     assert "NOT COVERED" in (gold / "dev_spotcheck.md").read_text()
+
+
+# ---------- apply ----------
+
+APPLY_CHUNKS = {u: {"chunk_id": u, "text": f"text of {u}" + (" the NIS2 Directive" if u == "AIA:art:3" else "")}
+                for u in ["GDPR:art:5", "GDPR:art:6", "GDPR:rct:9", "AIA:art:3"]}
+
+
+def v3_question(qid: str, split: str, answerable: bool = True) -> dict:
+    """A question that passes rvs.eval.schema.problems."""
+    q = {"id": qid, "split": split, "question": f"What about {qid}?", "answerable": answerable,
+         "type": "direct_fact" if answerable else "unanswerable_near_miss", "regulations": ["GDPR"],
+         "gold_units": ["GDPR:art:5"] if answerable else [],
+         "acceptable_units": [{"unit": "GDPR:rct:9", "instead_of": "GDPR:art:5"}] if answerable else [],
+         "key_facts": [{"fact": "A fact.", "unit": "GDPR:art:5"}] if answerable else [],
+         "reference_answer": "A fact." if answerable else "NOT_COVERED", "no_fixed_value": False,
+         "source": {"drafted_by": "claude", "verified_by": "claude", "date": "2026-12-19"},
+         "annotations": {"primary": {"by": "claude", "date": "2026-12-19", "answerable": answerable,
+                                     "units": ["GDPR:art:5", "GDPR:rct:9"] if answerable else []}}}
+    if not answerable:
+        q |= {"unanswerable_reason": "Another act.", "grep_check": [{"pattern": "NIS2", "hits": 7}]}
+    return q
+
+
+def second_row(qid: str, status: str = "valid") -> dict:
+    return {"id": qid, "model": "cohere/command-a-03-2025", "date": "2026-12-21", "status": status,
+            "answerable": None if status == "invalid" else True, "units": [] if status == "invalid" else ["GDPR:art:5"]}
+
+
+NEW_GOLD = {"gold_units": ["GDPR:art:5", "GDPR:art:6"], "acceptable_units": [],
+            "key_facts": [{"fact": "A fact.", "unit": "GDPR:art:5"}, {"fact": "Another.", "unit": "GDPR:art:6"}],
+            "reference_answer": "A fact and another.", "type": "direct_fact", "regulations": ["GDPR"],
+            "no_fixed_value": False}
+
+
+def block(qid: str, source: str, gold: dict | None = None) -> dict:
+    units = ["GDPR:art:5", "GDPR:art:6"] if gold else ["GDPR:art:5", "GDPR:rct:9"]
+    return {"id": qid, "source": source, "answerable": True, "units": units, "reason": "Decided on the unit text."} | (
+        {"gold": gold} if gold else {})
+
+
+@pytest.fixture
+def applied(monkeypatch, tmp_path):
+    """Three splits of draft.3 with second annotations and a block of every source; strata are left to their own tests."""
+    v3, review = tmp_path / "v3", tmp_path / "review"
+    v3.mkdir()
+    review.mkdir()
+    monkeypatch.setattr(S, "V3", v3)
+    monkeypatch.setattr(S, "strata", lambda split, qs: ["ok   stub"])
+    splits = {s: [v3_question(f"{s[0]}{n}", s) for n in range(1, 4)] + [v3_question(f"{s[0]}9", s, False)] for s in S.SPLITS}
+    files = {}
+    for split, qs in splits.items():
+        text = "".join(json.dumps(q) + "\n" for q in qs)
+        (v3 / f"{split}.jsonl").write_text(text)
+        files[f"{split}.jsonl"] = {"sha256": hashlib.sha256(text.encode()).hexdigest()}
+        (review / f"{split}_second.jsonl").write_text("".join(
+            json.dumps(second_row(q["id"], "invalid" if q["id"].endswith("2") else "valid")) + "\n" for q in qs))
+    (v3 / "MANIFEST.json").write_text(json.dumps({"dataset": S.BEFORE, "files": files}))
+    blocks = {"dev": [block("d1", "second_annotation", NEW_GOLD), block("d3", "spotcheck")],
+              "validation": [block("v1", "condition_sweep", NEW_GOLD | {"question": "Reworded?"})],
+              "final": [block("f1", "gemini_check", NEW_GOLD), block("f3", "chatgpt_check")]}
+    for split, rows in blocks.items():
+        (review / f"{split}_adjudication.answers.jsonl").write_text("".join(json.dumps(b) + "\n" for b in rows))
+    return v3, review
+
+
+def fake_embed(texts):
+    import numpy as np
+    return np.eye(len(texts))
+
+
+def files_of(v3: Path) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in sorted(v3.iterdir())}
+
+
+def test_apply_adds_both_annotations_and_the_blocks_of_every_source(applied, capsys):
+    v3, review = applied
+    assert S.apply(APPLY_CHUNKS, review, v3, fake_embed) == 0
+    manifest = json.loads((v3 / "MANIFEST.json").read_text())
+    assert (manifest["dataset"], manifest["status"]) == (S.AFTER, S.STATUS)
+    qs = {q["id"]: q for s in S.SPLITS for q in S.load_questions(v3 / f"{s}.jsonl", final_exam=s == "final",
+                                                                     chunk_ids=set(APPLY_CHUNKS), schema="v3")}
+    assert qs["d1"]["gold_units"] == ["GDPR:art:5", "GDPR:art:6"] and qs["d1"]["annotations"]["adjudicated"]["by"] == "claude"
+    assert qs["d1"]["annotations"]["primary"]["units"] == ["GDPR:art:5", "GDPR:rct:9"]           # kept as it was
+    assert qs["d3"]["gold_units"] == ["GDPR:art:5"] and qs["d3"]["annotations"]["adjudicated"]["reason"]
+    assert qs["v1"]["question"] == "Reworded?" and qs["f1"]["key_facts"] == NEW_GOLD["key_facts"]
+    assert "adjudicated" in qs["f3"]["annotations"] and "adjudicated" not in qs["d2"]["annotations"]
+    assert qs["d2"]["annotations"]["secondary"] is None                                          # invalid reply
+    assert qs["d1"]["annotations"]["secondary"] == {"by": "cohere/command-a-03-2025", "date": "2026-12-21",
+                                                    "answerable": True, "units": ["GDPR:art:5"]}
+    assert qs["d9"]["grep_check"] == [{"pattern": "NIS2", "hits": 1}]                            # counted again
+    out = capsys.readouterr().out
+    assert "dev: questions 4, secondary 3, adjudicated 2, gold kept 1, gold changed 1" in out
+    assert "validation: questions 4, secondary 3, adjudicated 1, gold kept 0, gold changed 1, question reworded 1" in out
+    assert "Reworded" not in out and "What about v" not in out and "What about f" not in out
+
+
+def test_apply_twice_gives_the_same_files(applied):
+    v3, review = applied
+    assert S.apply(APPLY_CHUNKS, review, v3, fake_embed) == 0
+    first = files_of(v3)
+    assert S.apply(APPLY_CHUNKS, review, v3, fake_embed) == 0
+    assert files_of(v3) == first
+
+
+@pytest.mark.parametrize("change", [
+    lambda b: b | {"source": "a_guess"},
+    lambda b: b | {"units": ["GDPR:art:5"]},                                     # not the gold after the decision
+    lambda b: b | {"answerable": False},                                         # answerability without gold
+    lambda b: b | {"reason": " "},
+    lambda b: b | {"gold": NEW_GOLD | {"gold_units": ["GDPR:art:6"]}},           # gold_units no longer fit key_facts
+])
+def test_apply_writes_nothing_when_a_check_fails(applied, change, capsys):
+    v3, review = applied
+    path = review / "final_adjudication.answers.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    rows[1] = change(rows[1])
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    before = files_of(v3)
+    assert S.apply(APPLY_CHUNKS, review, v3, fake_embed) > 0
+    assert files_of(v3) == before
+    assert "f3" not in capsys.readouterr().out                                    # no ids outside dev
+
+
+def test_apply_refuses_another_dataset(applied):
+    v3, review = applied
+    manifest = json.loads((v3 / "MANIFEST.json").read_text()) | {"dataset": "v3.0-draft.2"}
+    (v3 / "MANIFEST.json").write_text(json.dumps(manifest))
+    with pytest.raises(SystemExit, match="draft.2"):
+        S.apply(APPLY_CHUNKS, review, v3, fake_embed)
