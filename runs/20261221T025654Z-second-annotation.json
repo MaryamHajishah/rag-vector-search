@@ -1,0 +1,264 @@
+{
+ "run_id": "20261221T025654Z-second-annotation",
+ "script": "second-annotation",
+ "setup": "second annotator against the primary annotation",
+ "status": "complete",
+ "started_utc": "2026-12-21T02:56:54+00:00",
+ "ended_utc": "2026-12-21T02:56:54+00:00",
+ "git": {
+  "sha": "bb62e43e812d286c104456ee3377a854144fd4c8",
+  "dirty": true
+ },
+ "protocol": "v3.0",
+ "look": null,
+ "dataset": null,
+ "models": {
+  "second_annotator": "cohere command-a-03-2025"
+ },
+ "config": {
+  "dataset": "v3.0-draft.3",
+  "dataset_files": {
+   "dev.jsonl": "d334e24caff4f3dce36b130aee3791df4f7a2b067005ad43dbd0c76c76d19454",
+   "validation.jsonl": "6983a9a7de4f47e24432e800d30ae6e18e195837004f5df58d6b7c5868b212fd",
+   "final.jsonl": "747c5030a71f6c50eb0e3f668690752e03b20e04c44e77da64e11fdff456ebb0"
+  },
+  "prompt_sha256": "61ea93a232ce9fa44a376e330c28f592fdc48c237b2768de6e79f5828f36307c",
+  "temperature": 0,
+  "max_tokens": 1000,
+  "candidates_per_question": 14,
+  "resamples": 2000,
+  "seed": 20261221,
+  "candidate_files": {
+   "dev": "ca2e4970652052bccd4def29f9c572bff4536aa6284d5c755b08639a1ce0840a",
+   "validation": "3a35467467fa9357ac80b26d0eadf0b251083baa2511ab7050388dc81c6bab54",
+   "final": "3ae2735688ce8a812c39be03071ac149aef84845d45dfcf738f08f4f1d24abe6"
+  },
+  "second_files": {
+   "dev": "2571ea9395a11866ad618022fff7ec2334e1c4471ec0116c1d7a2c766038bf4d",
+   "validation": "424389398a8ea5636dd70eff362ba58b64f123101ff628875fc67262fcd01ec1",
+   "final": "d67f6f865ec77591dec9183925172c54edaed4f260ba6dfde2d1dd43eafc52e3"
+  }
+ },
+ "metrics": {
+  "answerability_kappa": {
+   "questions": 351,
+   "items": 351,
+   "table": [
+    222,
+    19,
+    0,
+    110
+   ],
+   "kappa": 0.8798573204345241,
+   "low": 0.8246628131021194,
+   "high": 0.9270901153839095,
+   "undefined_resamples": 0,
+   "agreement": {
+    "k": 332,
+    "n": 351,
+    "value": 0.9458689458689459,
+    "low": 0.9170088959256003,
+    "high": 0.9650751791434373,
+    "text": "0.946 (332/351) [0.92, 0.97]"
+   },
+   "text": "0.880 (351 items) [0.82, 0.93]",
+   "splits": {
+    "dev": {
+     "questions": 108,
+     "items": 108,
+     "table": [
+      69,
+      4,
+      0,
+      35
+     ],
+     "kappa": 0.9179019384264538,
+     "low": 0.8266736642784209,
+     "high": 0.9808917197452229,
+     "undefined_resamples": 0,
+     "agreement": {
+      "k": 104,
+      "n": 108,
+      "value": 0.9629629629629629,
+      "low": 0.9086183563893869,
+      "high": 0.9855044586600971,
+      "text": "0.963 (104/108) [0.91, 0.99]"
+     },
+     "text": "0.918 (108 items) [0.83, 0.98]"
+    },
+    "validation": {
+     "questions": 77,
+     "items": 77,
+     "table": [
+      47,
+      5,
+      0,
+      25
+     ],
+     "kappa": 0.8592321755027422,
+     "low": 0.7317073170731707,
+     "high": 0.9693836978131213,
+     "undefined_resamples": 0,
+     "agreement": {
+      "k": 72,
+      "n": 77,
+      "value": 0.935064935064935,
+      "low": 0.8568357493578059,
+      "high": 0.9719469195522837,
+      "text": "0.935 (72/77) [0.86, 0.97]"
+     },
+     "text": "0.859 (77 items) [0.73, 0.97]"
+    },
+    "final": {
+     "questions": 166,
+     "items": 166,
+     "table": [
+      106,
+      10,
+      0,
+      50
+     ],
+     "kappa": 0.8646003262642741,
+     "low": 0.7759965414594456,
+     "high": 0.9363100787849565,
+     "undefined_resamples": 0,
+     "agreement": {
+      "k": 156,
+      "n": 166,
+      "value": 0.9397590361445783,
+      "low": 0.8926726493530819,
+      "high": 0.9669525623812089,
+      "text": "0.940 (156/166) [0.89, 0.97]"
+     },
+     "text": "0.865 (166 items) [0.78, 0.94]"
+    }
+   }
+  },
+  "units_kappa": {
+   "questions": 222,
+   "items": 3108,
+   "table": [
+    356,
+    74,
+    166,
+    2512
+   ],
+   "kappa": 0.702808403216707,
+   "low": 0.6598098290125293,
+   "high": 0.742471635758453,
+   "undefined_resamples": 0,
+   "agreement": {
+    "k": 2868,
+    "n": 3108,
+    "value": 0.9227799227799228,
+    "low": 0.9128645704700555,
+    "high": 0.9316514612033393,
+    "text": "0.923 (2868/3108) [0.91, 0.93]"
+   },
+   "text": "0.703 (3108 items) [0.66, 0.74]",
+   "splits": {
+    "dev": {
+     "questions": 69,
+     "items": 966,
+     "table": [
+      137,
+      35,
+      50,
+      744
+     ],
+     "kappa": 0.7093101470619473,
+     "low": 0.6250168500386553,
+     "high": 0.7840193403602526,
+     "undefined_resamples": 0,
+     "agreement": {
+      "k": 881,
+      "n": 966,
+      "value": 0.912008281573499,
+      "low": 0.8924731877180905,
+      "high": 0.9282795165104116,
+      "text": "0.912 (881/966) [0.89, 0.93]"
+     },
+     "text": "0.709 (966 items) [0.63, 0.78]"
+    },
+    "validation": {
+     "questions": 47,
+     "items": 658,
+     "table": [
+      76,
+      28,
+      24,
+      530
+     ],
+     "kappa": 0.6983567247337612,
+     "low": 0.6301963602214644,
+     "high": 0.7722295380550449,
+     "undefined_resamples": 0,
+     "agreement": {
+      "k": 606,
+      "n": 658,
+      "value": 0.9209726443768997,
+      "low": 0.8978311304012179,
+      "high": 0.9392273412562514,
+      "text": "0.921 (606/658) [0.90, 0.94]"
+     },
+     "text": "0.698 (658 items) [0.63, 0.77]"
+    },
+    "final": {
+     "questions": 106,
+     "items": 1484,
+     "table": [
+      143,
+      11,
+      92,
+      1238
+     ],
+     "kappa": 0.6972604259094942,
+     "low": 0.6321332828474542,
+     "high": 0.761158680822435,
+     "undefined_resamples": 0,
+     "agreement": {
+      "k": 1381,
+      "n": 1484,
+      "value": 0.9305929919137467,
+      "low": 0.9165197580035201,
+      "high": 0.9424427291777281,
+      "text": "0.931 (1381/1484) [0.92, 0.94]"
+     },
+     "text": "0.697 (1484 items) [0.63, 0.76]"
+    }
+   }
+  }
+ },
+ "outcomes": null,
+ "counts": {
+  "dev": {
+   "questions": 110,
+   "invalid": 2,
+   "inconsistent": 0
+  },
+  "validation": {
+   "questions": 80,
+   "invalid": 3,
+   "inconsistent": 1
+  },
+  "final": {
+   "questions": 170,
+   "invalid": 4,
+   "inconsistent": 2
+  },
+  "pooled": {
+   "questions": 360,
+   "invalid": 9,
+   "inconsistent": 3
+  }
+ },
+ "gate": {
+  "rule": "both pooled kappas >= 0.6",
+  "met": true
+ },
+ "llm": {
+  "calls": {},
+  "cache_hits": {},
+  "rate_limited": {}
+ }
+}

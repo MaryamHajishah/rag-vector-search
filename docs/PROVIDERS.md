@@ -92,8 +92,9 @@ https://console.groq.com/docs/structured-outputs, https://console.groq.com/docs/
 - The documentation names no rate-limit header and shows no error text for the monthly limit. The adapter takes a 429 as
   monthly when its text mentions a month, and stops with exit code 75. This has not been seen live. If the text says
   something else, the run stops with exit code 76 after the retries.
-- Data use: for trial keys Cohere refers to its terms of use and privacy policy, which were not read. The dashboard has a
-  switch against training on prompts ("Data Controls").
+- Data use: for trial keys Cohere refers to its terms of use and privacy policy, which were not read. The
+  dashboard's switch against training on prompts ("Data Controls") needs a payment method on file (seen 21 Dec 2026), so
+  this project cannot use it. What follows from this: record 0024.
 
 Sources: https://docs.cohere.com/docs/rate-limits, https://docs.cohere.com/reference/chat,
 https://docs.cohere.com/docs/structured-outputs, https://docs.cohere.com/docs/models,

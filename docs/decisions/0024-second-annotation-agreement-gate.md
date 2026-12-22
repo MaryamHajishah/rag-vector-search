@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-21
 decision-makers: Maryam Hajishah
 ---
@@ -81,9 +81,10 @@ with seed 20261221 and spread over the types in proportion to dev (largest remai
 * Bad, because the pairs of one question are not independent, and most candidates are negative for both annotators. Raw
   agreement on units is therefore high by construction; the kappa and its interval over questions are the numbers to read.
 * Bad, because the pooled gate can pass while one split is below 0.6.
-* Bad, because the validation and final questions are sent to Cohere's API. The project owner opts out of training on
-  prompts in Cohere's dashboard before they are sent (date of the opt-out: not yet recorded). The five dev questions of
-  the code test were sent before that date was recorded.
+* Bad, because all questions, validation and final included, are sent to Cohere's API without an opt-out from training.
+  Cohere's Data Controls need a payment method on file (seen 21 Dec 2026), which this project never adds (record 0016).
+  The trial terms may let Cohere use the questions and passages for training. Therefore no Cohere model may be used as
+  generator or judge on this dataset.
 
 ## More Information
 
