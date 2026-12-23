@@ -6,4 +6,7 @@ data/raw/
 data/emb/
 data/chunks/
 logs/
-eval/results/
+eval/results/*
+!eval/results/s15_choice.json
+!eval/results/s15b_choice.json
+cache/

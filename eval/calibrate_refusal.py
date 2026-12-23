@@ -2,16 +2,18 @@
 
     python eval/calibrate_refusal.py
 
-For each dev question, the top retrieval score of the answer setting in .env (cosine for vector mode,
+For each dev question, the top retrieval score of the answer setting in .env (cosine for vector and article mode,
 reranker score for hybrid_rerank). Answerable questions should score at or above the threshold,
 unanswerable ones below it. Candidates are the midpoints between neighbouring scores; the best
 accuracy wins, and among equal ones the widest gap (the midpoint farthest from any dev score).
+--questions PATH calibrates on the dev split of another question file. It always writes REFUSAL_THRESHOLD into .env.
 """
-import json
+import argparse
 import re
 from pathlib import Path
 
-from rvs.generate.answer import ROOT, search, settings
+from rvs.generate.answer import ROOT, search, settings, top_score
+from rvs.eval.schema import load_questions
 
 QUESTIONS = Path(__file__).parent / "questions.jsonl"
 ENV = ROOT / ".env"
@@ -37,12 +39,17 @@ def write_env(value: str) -> None:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--questions", type=Path, default=QUESTIONS)
+    ap.add_argument("--final-exam", action="store_true", help="has no effect here: calibration never reads the final set")
+    args = ap.parse_args()
     s = settings()
-    dev = [q for q in map(json.loads, QUESTIONS.open()) if q["verified"] and q["split"] == "dev"]
+    qs = load_questions(args.questions, final_exam=False, schema="v2")  # the sealed set never chooses anything, whatever the flag
+    dev = [q for q in qs if q["verified"] and q["split"] == "dev"]
     scored = []
     for q in dev:
         hits, _ = search(q["question"], s)
-        scored.append((hits[0].score, bool(q["expected_articles"])))
+        scored.append((top_score(hits), bool(q["expected_articles"])))
     t, acc, gap = best_threshold(scored)
     ans = sorted(round(sc, 4) for sc, a in scored if a)
     una = sorted(round(sc, 4) for sc, a in scored if not a)

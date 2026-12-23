@@ -1,0 +1,25 @@
+{
+ "dataset": "v3.0",
+ "status": "frozen",
+ "date": "2026-12-22",
+ "files": {
+  "dev.jsonl": {
+   "sha256": "959874c9490326dff1b029a0c8e8ce74540551063df32ad47e3d38be1cc30c2f",
+   "questions": 110,
+   "answerable": 75,
+   "unanswerable": 35
+  },
+  "validation.jsonl": {
+   "sha256": "cfea78704df66e8eb34c84b169ce4bee0f30035e971df9bc8f81228987f26b32",
+   "questions": 80,
+   "answerable": 55,
+   "unanswerable": 25
+  },
+  "final.jsonl": {
+   "sha256": "bde4a09d19839a7c09c9001d65dec83b01d191181f1c1e459a5ce7504de304dc",
+   "questions": 170,
+   "answerable": 120,
+   "unanswerable": 50
+  }
+ }
+}

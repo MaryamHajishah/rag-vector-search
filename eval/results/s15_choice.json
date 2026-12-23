@@ -1,0 +1,36 @@
+{
+ "chosen": "gemini_inline",
+ "rule": "meets both refusal targets; then citation correctness, then latency",
+ "dev": {
+  "qwen_inline": {
+   "correct_refusals": 5,
+   "unanswerable": 10,
+   "wrong_refusals": 1,
+   "answerable": 40,
+   "correct_refusal_rate": 0.5,
+   "wrong_refusal_rate": 0.025,
+   "citation_correctness": 0.6410256410256411,
+   "median_total_ms": 79307.8
+  },
+  "qwen_cascade": {
+   "correct_refusals": 10,
+   "unanswerable": 10,
+   "wrong_refusals": 6,
+   "answerable": 40,
+   "correct_refusal_rate": 1.0,
+   "wrong_refusal_rate": 0.15,
+   "citation_correctness": 0.6176470588235294,
+   "median_total_ms": 52989.2
+  },
+  "gemini_inline": {
+   "correct_refusals": 10,
+   "unanswerable": 10,
+   "wrong_refusals": 1,
+   "answerable": 40,
+   "correct_refusal_rate": 1.0,
+   "wrong_refusal_rate": 0.025,
+   "citation_correctness": 0.8205128205128205,
+   "median_total_ms": 4680.4
+  }
+ }
+}

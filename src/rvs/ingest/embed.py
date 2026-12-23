@@ -1,6 +1,6 @@
-"""Embed the chunk texts of both strategies with BAAI/bge-small-en-v1.5, cached on disk.
+"""Embed the chunk texts of both strategies with a bge model (default BAAI/bge-small-en-v1.5), cached on disk.
 
-Cache: data/emb/bge-small-en-v1.5/vectors.npy (float32, one row per text) and hashes.json
+Cache, one directory per model: data/emb/bge-small-en-v1.5/vectors.npy (float32, one row per text) and hashes.json
 (the chunk content_hash of each row, same order). Only hashes not in the cache are embedded,
 so a second run embeds nothing, and both strategies share one cache.
 
@@ -19,41 +19,42 @@ import numpy as np
 
 MODEL = "BAAI/bge-small-en-v1.5"
 DIM = 384
+MODELS = {"bge_small": MODEL, "bge_base": "BAAI/bge-base-en-v1.5",  # 384, 768 and 1024 dims, same query prefix
+          "bge_large": "BAAI/bge-large-en-v1.5"}
 BATCH_SIZE = 32
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 STRATEGIES = ("legal_unit", "fixed")
 
 log = logging.getLogger("embed")
-_model = None
+_models = {}
 
 
-def model():
-    global _model
-    if _model is None:
+def model(name: str = MODEL):
+    if name not in _models:
         from sentence_transformers import SentenceTransformer
-        _model = SentenceTransformer(MODEL, device="cpu")
-    return _model
+        _models[name] = SentenceTransformer(name, device="cpu")
+    return _models[name]
 
 
-def embed_passages(texts: list[str]) -> np.ndarray:
-    """Chunk texts as they are (no prefix); unit-length float32 rows of DIM numbers."""
-    return model().encode(texts, batch_size=BATCH_SIZE, normalize_embeddings=True,
+def embed_passages(texts: list[str], name: str = MODEL) -> np.ndarray:
+    """Chunk texts as they are (no prefix); unit-length float32 rows (DIM numbers for the default model)."""
+    return model(name).encode(texts, batch_size=BATCH_SIZE, normalize_embeddings=True,
                           convert_to_numpy=True, show_progress_bar=False).astype(np.float32)
 
 
-def embed_query(text: str) -> np.ndarray:
+def embed_query(text: str, name: str = MODEL) -> np.ndarray:
     """A question, with the bge retrieval prefix; one unit-length float32 vector."""
-    return embed_passages([QUERY_PREFIX + text])[0]
+    return embed_passages([QUERY_PREFIX + text], name)[0]
 
 
-def cache_dir(data: Path) -> Path:
-    return data / "emb" / MODEL.split("/")[-1]
+def cache_dir(data: Path, name: str = MODEL) -> Path:
+    return data / "emb" / name.split("/")[-1]
 
 
 def load_cache(path: Path) -> tuple[np.ndarray, list[str]]:
     """(vectors, hashes) with vectors[i] the embedding of the text whose content_hash is hashes[i]."""
     if not (path / "hashes.json").exists():
-        return np.zeros((0, DIM), np.float32), []
+        return np.zeros((0, 0), np.float32), []
     vectors = np.load(path / "vectors.npy")
     hashes = json.loads((path / "hashes.json").read_text())
     if len(hashes) != len(vectors):
@@ -71,7 +72,7 @@ def save_cache(path: Path, vectors: np.ndarray, hashes: list[str]) -> None:
     os.replace(path / "hashes.json.tmp", path / "hashes.json")
 
 
-def embed_cached(chunks: list[dict], path: Path) -> dict:
+def embed_cached(chunks: list[dict], path: Path, name: str = MODEL) -> dict:
     """Embed the chunks whose content_hash is not cached yet, append them to the cache, return counts."""
     vectors, hashes = load_cache(path)
     known = set(hashes)
@@ -82,9 +83,9 @@ def embed_cached(chunks: list[dict], path: Path) -> dict:
     seconds = 0.0
     if todo:
         start = time.perf_counter()
-        new = embed_passages(list(todo.values()))
+        new = embed_passages(list(todo.values()), name)
         seconds = time.perf_counter() - start
-        save_cache(path, np.concatenate([vectors, new]), hashes + list(todo))
+        save_cache(path, np.concatenate([vectors, new]) if hashes else new, hashes + list(todo))
     return {"chunks": len(chunks), "cache_hits": sum(c["content_hash"] in known for c in chunks),
             "embedded": len(todo), "seconds": seconds}
 
@@ -92,13 +93,16 @@ def embed_cached(chunks: list[dict], path: Path) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data", default="data", type=Path)
+    ap.add_argument("--model", choices=MODELS, default="bge_small")
+    ap.add_argument("--strategy", choices=STRATEGIES, help="default: both")
     args = ap.parse_args()
-    path = cache_dir(args.data)
+    name = MODELS[args.model]
+    path = cache_dir(args.data, name)
 
-    for strategy in STRATEGIES:
+    for strategy in [args.strategy] if args.strategy else STRATEGIES:
         with (args.data / "chunks" / f"{strategy}.jsonl").open() as f:
             chunks = [json.loads(line) for line in f]
-        s = embed_cached(chunks, path)
+        s = embed_cached(chunks, path, name)
         per_1000 = f"{1000 * s['seconds'] / s['embedded']:.1f}" if s["embedded"] else "n/a"
         log.info("%s: chunks %d | cache hits %d | newly embedded %d | seconds %.1f | seconds per "
                  "1,000 chunks %s", strategy, s["chunks"], s["cache_hits"], s["embedded"],

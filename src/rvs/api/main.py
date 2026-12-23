@@ -37,7 +37,7 @@ class SearchRequest(BaseModel):
 
 class SearchHit(BaseModel):
     chunk_id: str
-    score: float  # cosine for vector, RRF score for hybrid, reranker score for hybrid_rerank
+    score: float  # cosine for vector and article, RRF score for hybrid, reranker score for hybrid_rerank
     regulation: str
     article_key: str
     articles: list[str]

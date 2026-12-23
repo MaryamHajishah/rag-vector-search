@@ -1,0 +1,91 @@
+{
+ "run_id": "20261217T151642Z-diagnostics-dev-2",
+ "script": "diagnostics",
+ "setup": "B: gemini-3.1-flash-lite, article, k 10, prompt v2, refusal inline, context unit",
+ "status": "complete",
+ "started_utc": "2026-12-17T15:16:42+00:00",
+ "ended_utc": "2026-12-17T15:16:42+00:00",
+ "git": {
+  "sha": "4dfa454405e4fd26b66f3298bb2d8e5855daa6b9",
+  "dirty": false
+ },
+ "protocol": "v3.0",
+ "look": null,
+ "dataset": {
+  "file": "eval/gold/v3/dev.jsonl",
+  "version": "v3.0-draft.2",
+  "schema": "v3",
+  "sha256": "1259ed642b97a1994196b98796c76705caa8aaee6d5899cd664635d88aba1bb6",
+  "split": "dev",
+  "answerable": 40,
+  "unanswerable": 0
+ },
+ "models": {
+  "generator": "gemini gemini-3.1-flash-lite",
+  "embedding": "BAAI/bge-base-en-v1.5"
+ },
+ "config": {
+  "provider": "gemini",
+  "model": "gemini-3.1-flash-lite",
+  "store": "pgvector",
+  "index": "hnsw",
+  "strategy": "legal_unit",
+  "mode": "article",
+  "threshold": "0.6185",
+  "k": 10,
+  "prompt": "v2",
+  "refusal": "inline",
+  "citation": "inline",
+  "grey_high": 0.67,
+  "expand": "unit",
+  "expand_top": 10,
+  "model_calls": "none, stored rows"
+ },
+ "metrics": {
+  "context_recall": {
+   "n": 40,
+   "mean": 0.89375,
+   "low": 0.8104166666666666,
+   "high": 0.9625,
+   "text": "0.894 (n 40) [0.81, 0.96]"
+  },
+  "recall_at_5": {
+   "n": 40,
+   "mean": 0.8458333333333332,
+   "low": 0.7583333333333332,
+   "high": 0.925,
+   "text": "0.846 (n 40) [0.76, 0.93]"
+  },
+  "mrr": {
+   "n": 40,
+   "mean": 0.7356944444444444,
+   "low": 0.6284687499999999,
+   "high": 0.8356979166666666,
+   "text": "0.736 (n 40) [0.63, 0.84]"
+  },
+  "ndcg_at_10": {
+   "n": 40,
+   "mean": 0.7334626338229995,
+   "low": 0.6445285340218246,
+   "high": 0.8163977544240488,
+   "text": "0.733 (n 40) [0.64, 0.82]"
+  },
+  "citation_precision": {
+   "n": 38,
+   "mean": 0.6920426065162907,
+   "low": 0.6016290726817042,
+   "high": 0.7792622180451129,
+   "text": "0.692 (n 38) [0.60, 0.78]"
+  }
+ },
+ "outcomes": {
+  "file": "eval/results/diagnostics_v3_dev_B.jsonl",
+  "sha256": "3261b40674c47cb2b2ccd3d52e9925ec144abc4fc97e1a073e3efaf4804f778f",
+  "rows": 40
+ },
+ "llm": {
+  "calls": {},
+  "cache_hits": {},
+  "rate_limited": {}
+ }
+}

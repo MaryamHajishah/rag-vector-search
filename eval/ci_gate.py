@@ -5,11 +5,11 @@
 Steps: embed the committed AI Act legal-unit chunks (eval/fixtures/aia_legal_unit.jsonl), load them into
 pgvector (PG_DSN, default the compose Postgres on 5433) in their own table chunks_ci, build HNSW, run hybrid
 retrieval (vector + Postgres keyword, RRF; no reranker, to keep CI fast) for eval/ci_questions.jsonl, and
-compare mean recall@5 (rules.md section 6) with recall_at_5_min. Exit 1 below it, or when it is not set.
+compare mean recall@5 (docs/EVAL.md section 5) with recall_at_5_min. Exit 1 below it, or when it is not set.
 chunks_ci is separate from chunks_legal_unit, so the full-corpus table the API and the eval use is never touched.
 
-The fixture is the regulation == "AIA" rows of data/chunks/legal_unit.jsonl. ci_questions.jsonl holds the 16
-verified questions with an AI Act expected article; for the 7 cross-regulation ones expected_articles is cut to
+The fixture is the regulation == "AIA" rows of data/chunks/legal_unit.jsonl. ci_questions.jsonl holds the 23
+verified dev questions with an AI Act expected article; for the 9 cross-regulation ones expected_articles is cut to
 the AI Act article (the original list is kept in ci_trimmed_from), as the fixture has no GDPR or MDR text.
 """
 import json

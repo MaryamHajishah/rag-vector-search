@@ -1,0 +1,153 @@
+"""Check a drafted question set and write its VERIFY file. Runs no retrieval: it reads question texts and chunk texts.
+
+    python eval/check_questions_v2.py            # v2: questions_v2.jsonl -> VERIFY_v2.md
+    python eval/check_questions_v2.py --questions eval/questions_final.jsonl --evidence eval/questions_final_evidence.jsonl \\
+        --verify eval/VERIFY_final.md            # the sealed final set (Subplan 13c)
+
+v2 is the 40 v1 questions plus q41 to q100. Any other file holds only new questions: f01 to f30, the mix of Subplan 13c,
+all of split final. Exits with an error when a key, a quote or the mix is wrong; near-duplicate questions and grep hits
+are only listed, for a person to review. Final questions with a v2 question above DUPLICATE_FINAL are an error.
+"""
+import argparse
+import collections
+import json
+from pathlib import Path
+
+from rvs.ingest.embed import embed_passages
+
+EVAL = Path(__file__).parent
+V2 = "questions_v2.jsonl"
+CHUNKS = EVAL.parent / "data" / "chunks" / "legal_unit.jsonl"
+CELEX = {"AIA": "32024R1689", "GDPR": "32016R0679", "MDR": "32017R0745"}
+NAMES = {"art": "Art.", "rct": "Recital", "anx": "Annex"}
+DUPLICATE = 0.95   # bge-small cosine above which two questions count as near-duplicates
+MAX_QUOTE_WORDS = 30
+DUPLICATE_FINAL = 0.90   # the same for a final question against any v1/v2 question
+FINAL_MIX = {"direct": 7, "multi_article": 5, "cross_regulation": 6, "recital": 2, "unanswerable": 10}
+MIN_NEAR_MISSES = 7
+
+
+def read(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.open()]
+
+
+def link(key: str) -> str:
+    reg, kind, number = key.split(":")
+    url = f"https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:{CELEX[reg]}#{kind}_{number}"
+    return f"[{reg} {NAMES[kind]} {number}]({url})"
+
+
+def new_questions(questions: list[dict], v2: bool) -> list[dict]:
+    return [q for q in questions if int(q["id"][1:]) > 40] if v2 else questions
+
+
+def check(questions: list[dict], evidence: list[dict], chunks: dict[str, dict], v2: bool) -> list[str]:
+    """Errors: unknown keys, quotes that are not in their chunk, missing evidence, a wrong mix, changed v1 questions."""
+    errors = []
+    known = {a for c in chunks.values() for a in c["articles"]}
+    new = new_questions(questions, v2)
+    if not v2:
+        if [q["id"] for q in questions] != [f"f{i:02d}" for i in range(1, 31)]:
+            errors.append("ids are not f01 to f30")
+        if (mix := dict(collections.Counter(q["category"] for q in questions))) != FINAL_MIX:
+            errors.append(f"mix is {mix}")
+        if any(q["split"] != "final" for q in questions):
+            errors.append("a question has another split than final")
+        if sum(q.get("answer_type") == "no_fixed_value" for q in questions) != 1:
+            errors.append("not exactly one no_fixed_value question")
+        if sum(e.get("near_miss", False) for e in evidence) < MIN_NEAR_MISSES:
+            errors.append("too few near misses")
+    elif (EVAL / V2).read_text()[:len(v1 := (EVAL / "questions.jsonl").read_text())] != v1:
+        errors.append("the v1 questions are not an unchanged prefix of v2")
+    if v2 and [q["id"] for q in questions] != [f"q{i:02d}" for i in range(1, 101)]:
+        errors.append("ids are not q01 to q100")
+    pairs = collections.Counter((e["id"], e["article_key"]) for e in evidence if "article_key" in e)
+    unanswerable = {e["id"] for e in evidence if "note" in e}
+    for q in new:
+        for key in q["expected_articles"]:
+            if key not in known:
+                errors.append(f"{q['id']}: {key} is not in the chunks")
+            if not pairs.pop((q["id"], key), 0):
+                errors.append(f"{q['id']}: no evidence for {key}")
+        if not q["expected_articles"] and q["id"] not in unanswerable:
+            errors.append(f"{q['id']}: unanswerable without a note")
+    errors += [f"evidence without a question key: {p}" for p in pairs]
+    for e in evidence:
+        if "quote" not in e:
+            continue
+        chunk = chunks.get(e["chunk_id"])
+        if chunk is None or e["article_key"] not in chunk["articles"]:
+            errors.append(f"{e['id']}: {e['chunk_id']} is not a chunk of {e['article_key']}")
+        elif e["quote"] not in chunk["text"]:
+            errors.append(f"{e['id']}: quote not in {e['chunk_id']}: {e['quote']!r}")
+        if len(e["quote"].split()) > MAX_QUOTE_WORDS:
+            errors.append(f"{e['id']}: quote longer than {MAX_QUOTE_WORDS} words")
+    return errors
+
+
+def verify_md(new: list[dict], evidence: list[dict], args) -> str:
+    quotes = collections.defaultdict(list)
+    for e in evidence:
+        quotes[e["id"]].append(f"`{e['chunk_id']}`: \"{e['quote']}\"" if "quote" in e else f"(unanswerable) {e['note']}")
+    title = "Eval set v2: new questions to check" if args.questions.name == V2 else "Sealed final set: questions to check"
+    lines = [f"# {title}", "",
+             f"Generated by `python eval/check_questions_v2.py` from `{args.questions.name}` and `{args.evidence.name}`.",
+             "Each quote is copied from the chunk named before it. Unanswerable questions have the reason instead.", "",
+             "| id | split | category | question | expected (EUR-Lex) | evidence |", "|---|---|---|---|---|---|"]
+    for q in new:
+        cells = [q["id"], q["split"], q["category"].replace("_", " "), q["question"],
+                 "<br>".join(map(link, q["expected_articles"])), "<br>".join(quotes[q["id"]])]
+        lines.append("| " + " | ".join(c.replace("|", "\\|").replace("\n", " ") for c in cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--questions", type=Path, default=EVAL / V2)
+    ap.add_argument("--evidence", type=Path, default=EVAL / "questions_v2_evidence.jsonl")
+    ap.add_argument("--verify", type=Path, default=EVAL / "VERIFY_v2.md")
+    args = ap.parse_args()
+    v2 = args.questions.name == V2
+    if not v2 and args.verify.name == "VERIFY_v2.md":
+        ap.error("--verify is needed with another --questions file, so VERIFY_v2.md stays")
+    questions, evidence = read(args.questions), read(args.evidence)
+    chunks = {c["chunk_id"]: c for c in read(CHUNKS)}
+    new = new_questions(questions, v2)
+    for split in ("dev", "test") if v2 else ("final",):
+        mix = collections.Counter(q["category"] for q in new if q["split"] == split)
+        print(f"{split}: {sum(q['split'] == split for q in questions)} questions{' in v2' if v2 else ''}, "
+              f"{sum(mix.values())} new {dict(sorted(mix.items()))}")
+    print(f"new: {len(new)}, verified false: {sum(not q['verified'] for q in new)}, near misses: "
+          f"{sum(e.get('near_miss', False) for e in evidence)}, evidence quotes: {sum('quote' in e for e in evidence)}")
+    errors = check(questions, evidence, chunks, v2)
+
+    vectors = embed_passages([q["question"] for q in questions])
+    sims = vectors @ vectors.T
+    pairs = sorted(((float(sims[i, j]), questions[i]["id"], questions[j]["id"])
+                    for i in range(len(questions)) for j in range(i)), reverse=True)
+    print(f"question pairs with cosine > {DUPLICATE}: {[p for p in pairs if p[0] > DUPLICATE]}")
+    print("closest pairs:", ", ".join(f"{b}/{a} {s:.3f}" for s, a, b in pairs[:8]))
+    if not v2:
+        old = read(EVAL / V2)
+        against = vectors @ embed_passages([q["question"] for q in old]).T
+        print("| final | closest v2 | cosine |\n|---|---|---|")
+        for q, row in zip(questions, against):
+            best = int(row.argmax())
+            print(f"| {q['id']} {q['question']} | {old[best]['id']} {old[best]['question']} | {row[best]:.3f} |")
+            if row[best] > DUPLICATE_FINAL:
+                errors.append(f"{q['id']} is above {DUPLICATE_FINAL} to {old[best]['id']}")
+    print(f"errors: {len(errors)}", *errors, sep="\n  ")
+
+    print("grep of the distinctive terms of unanswerable questions (case-insensitive):")
+    for e in evidence:
+        for term in e.get("grep", []):
+            hits = [c for c, v in chunks.items() if term.lower() in v["text"].lower()]
+            print(f"  {e['id']} {term!r}: {len(hits)} {' '.join(hits[:12])}{' ...' if len(hits) > 12 else ''}")
+    args.verify.write_text(verify_md(new, evidence, args))
+    print(f"wrote eval/{args.verify.name}")
+    if errors:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

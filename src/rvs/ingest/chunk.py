@@ -61,6 +61,9 @@ def load(path: Path) -> BeautifulSoup:
         (tag.parent if tag.parent.name == "a" else tag).decompose()
     for note in soup.select("p.oj-note"):        # the footnotes themselves
         note.decompose()
+    for sup in soup.select("sup, span.oj-super"):  # after the footnotes: only real superscripts are left (10^25)
+        if sup.get_text(strip=True):
+            sup.insert(0, "^")
     return soup
 
 
