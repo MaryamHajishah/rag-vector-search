@@ -41,8 +41,8 @@ API (`src/rvs/api/protect.py`):
 Containers: all ports are on 127.0.0.1. The API container gets a list of named settings and two keys (`GEMINI_API_KEY`, `API_KEY`), has no
 Linux capabilities and cannot gain privileges.
 
-Repository: a read-only CI token, actions pinned to commit SHAs, weekly Dependabot proposals, `requirements.lock` with exact versions
-for CI and the image, and `SECURITY.md`.
+Repository: a read-only CI token, actions pinned to commit SHAs, weekly Dependabot proposals, `requirements.txt` with exact versions
+for CI, the image and `make install` (readable source: `requirements.in`), and `SECURITY.md`.
 
 Two terms of use limit who may use the service (`docs/PROVIDERS.md`, "Terms of use"):
 
@@ -59,16 +59,33 @@ Two terms of use limit who may use the service (`docs/PROVIDERS.md`, "Terms of u
 * Bad, because clients must now send a key, and the API does not answer until one is set.
 * Bad, because the limits are counted per process and are lost on a restart.
 * Bad, because `ASK_PER_DAY` counts requests, not model calls: an answer without citations is asked for once more.
-* Bad, because Dependabot reads `requirements.txt` but not a file named `requirements.lock` (its file fetcher accepts `.txt` and `.in`), so
-  the lock is renewed by hand.
-* Bad, because the lock has versions but no hashes, so it does not detect a replaced file on the package index.
+* Bad, because GitHub's documentation does not say how the dependency graph and Dependabot treat `torch==...+cpu` or a
+  `requirements.in` next to a `requirements.txt`, so the first Dependabot proposal must be read with care.
+* Bad, because `requirements.txt` has versions but no hashes, so it does not detect a replaced file on the package index.
 
 ## More Information
 
 * Tests: `tests/test_api.py`.
-* `pip-audit` on `requirements.lock`, 23 Dec 2026, OSV database: 48 known vulnerabilities in 3 of 84 packages: `filelock` 4.1.0 (44, fixed in
-  4.3.0), `soupsieve` 2.10 (3, fixed in 4.0.0) and `transformers` 5.20.2 (1, fixed in 5.25.0). None was upgraded, because a new version needs
-  the regression check first. Whether they can be reached from this service was not examined.
+* `pip-audit` on the exact versions, 23 Dec 2026, OSV database: 48 known vulnerabilities in 3 of 84 packages: `filelock` 4.1.0 (44, fixed in
+  4.3.0), `soupsieve` 2.10 (3, fixed in 4.0.0) and `transformers` 5.20.2 (1, fixed in 5.25.0). None was upgraded on that day, because a new version
+  needs the regression check first.
+* Update, 23 Dec 2026, file names: the exact versions were first in `requirements.lock`. GitHub's list of
+  [supported package ecosystems](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/dependency-graph-supported-package-ecosystems)
+  names `requirements.txt` and `pipfile.lock` as the recommended files for pip and `pipfile` and `setup.py` as additional ones, so
+  alerts would have missed them. The exact versions are now in `requirements.txt`, the lower bounds in `requirements.in`.
+  [Dependabot](https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories)
+  "supports updates to any `.txt` file".
+* Update, 23 Dec 2026, upgrades: `filelock` 4.3.0, `soupsieve` 4.0 and `transformers` 5.25.0 (which adds `kernels` and `tomlkit`). The fixed
+  versions need Python 3.11, so the local environment moved from 3.10 to 3.11, the version of CI and the image. Before and after
+  each step these were identical: all 2,854 chunks, their token ids, the bge-small and bge-base embeddings of the 2,209 legal-unit
+  chunks and the 110 dev questions (largest difference 0), and the top 10 of the first and the current setup for the dev questions.
+  `pip-audit` then found no known vulnerability.
+* Could this service reach the old findings? `filelock` (44): most are about lock types that `huggingface_hub`, its user here, does not use
+  by default, or about Windows. The rest need another local account that can write to the model cache folder, not an API request.
+  `soupsieve` (3): no. They need a hostile selector or a descendant selector; `chunk.py` has three fixed selectors without one, and the
+  API parses no HTML. `transformers` (1): no. It is in the `transformers serve` command, which is never started.
+* Update, 23 Dec 2026, reconnect: the API kept its Postgres connections after a restart of the database and answered 503 until it was
+  restarted too. It now drops them on a database error, so one request fails and the next one works.
 * Related: record 0016 (free tiers), 0017 (scope), 0021 (model providers), 0032 (law version).
 * Revisit before the service is offered to anyone else, or when the corpus is updated automatically: a planted passage is not
   possible while the corpus is checked by hash.

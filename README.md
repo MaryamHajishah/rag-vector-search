@@ -28,9 +28,9 @@ split needs `--final-exam`.
 
 In order:
 
-    python3 -m venv .venv && . .venv/bin/activate
+    python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.11.5 or newer, as in CI and the image
     export PYTHONPATH=src              # for the python commands below; make sets it itself
-    make install                       # CPU torch, then requirements.txt
+    make install                       # CPU torch, then the exact versions of requirements.txt
     cp .env.example .env
     make up                            # Postgres + pgvector, Qdrant
     make download chunk embed index    # corpus, chunks, embeddings, all indexes

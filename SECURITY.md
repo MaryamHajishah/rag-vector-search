@@ -32,6 +32,8 @@ The service is built for local use by its owner. Do not put it on the internet a
   confidential text. With `LOG_QUESTIONS=1` the first 80 characters of each question are also written to `logs/queries.jsonl`.
 - With the free Gemini key the service may not be offered to users in the EEA, Switzerland or the United Kingdom, and `qwen2.5:3b` is
   for non-commercial use only (`docs/PROVIDERS.md`, "Terms of use").
-- Dependabot does not read `requirements.lock`, so the locked versions are renewed by hand.
+- GitHub's dependency graph reads `requirements.txt`, which holds the exact versions, so alerts cover the versions in use. GitHub's
+  documentation does not say how it treats `torch==...+cpu`, a build from PyTorch's own index. Check `torch` by hand, for example with
+  `pip-audit`.
 
 The design and its reasons are in `docs/decisions/0031-protection-of-the-api-and-the-repository.md`.

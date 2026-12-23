@@ -23,6 +23,7 @@ from qdrant_client.http.exceptions import ApiException
 
 from rvs.generate import answer as A  # it loads .env, so it comes before the settings below
 from rvs.llm.client import Paused
+from rvs.retrieve import keyword
 
 MAX_TEXT = 1_000           # characters of a question or query; the longest question of the dataset has 212
 MAX_BODY = 16 * 1024       # bytes; 1,000 characters need at most 12,000 bytes, even as \uXXXX pairs
@@ -106,6 +107,17 @@ def without_question(record: logging.LogRecord) -> bool:
     return True
 
 
+def drop_connections() -> None:
+    """Close and forget the two connections kept between requests: the store's (its chunk list goes with it) and the keyword
+    search's. The next request opens new ones, so a restart of the database needs no restart of the API."""
+    store, words = A._store, keyword._conn
+    A._store = keyword._conn = None
+    for kept in (getattr(store, "conn", None) or getattr(store, "client", None), words):   # conn: pgvector, client: Qdrant
+        if kept is not None:
+            with contextlib.suppress(Exception):   # it is broken already; closing only frees the socket
+                kept.close()
+
+
 @contextlib.contextmanager
 def guarded():
     """Runs one request at a time and turns every failure into a fixed text; the details go to the server log only.
@@ -126,6 +138,7 @@ def guarded():
         raise HTTPException(503, "The service is not configured correctly") from None
     except DATABASE_ERRORS:
         log.exception("database error")
+        drop_connections()   # still under the lock, so no other request is using them
         raise HTTPException(503, "The database is not available") from None
     except Exception:   # the provider SDK can raise errors of several HTTP libraries, so they are not listed one by one
         log.exception("request failed")

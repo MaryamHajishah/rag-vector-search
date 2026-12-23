@@ -228,3 +228,64 @@ def test_the_query_log_has_no_question_text_unless_asked(monkeypatch, tmp_path):
         {"refused": False}, {"question_80": "logged question", "refused": False},
         {"question_80": "outside the API", "refused": False}]
     logging.getLogger("rvs.queries").handlers[0].close()
+
+
+def test_a_database_error_drops_the_stored_connections(monkeypatch, fake):
+    """Both kept connections (the store's and the keyword search's) are closed and forgotten."""
+    from types import SimpleNamespace
+
+    from rvs.retrieve import keyword
+
+    def lost(vector, k, regulation=None):
+        raise psycopg.OperationalError("server closed the connection unexpectedly")
+    closed = []
+    fake.search, fake.conn = lost, SimpleNamespace(close=lambda: closed.append("store"))
+    monkeypatch.setattr(M.A, "_store", fake)
+    monkeypatch.setattr(keyword, "_conn", SimpleNamespace(close=lambda: closed.append("keyword")))
+    assert client.post("/search", json={"query": "q"}).status_code == 503
+    assert M.A._store is None and keyword._conn is None and closed == ["store", "keyword"]
+
+
+def test_other_errors_keep_the_stored_connection(monkeypatch, fake):
+    def fails(vector, k, regulation=None):
+        raise RuntimeError("no index")
+    fake.search = fails
+    monkeypatch.setattr(M.A, "_store", fake)
+    assert client.post("/search", json={"query": "q"}).status_code == 502
+    assert M.A._store is fake
+
+
+@pytest.mark.services
+def test_search_works_again_after_postgres_closed_the_connections(monkeypatch):
+    """What a Postgres restart does to the API: the server ends both sessions. One request fails, the next one works."""
+    from rvs.retrieve import hybrid, keyword
+    from rvs.stores.pgvector_store import PG_DSN, PgVectorStore
+    monkeypatch.setenv("RETRIEVAL_STORE", "pgvector")
+    monkeypatch.setenv("RETRIEVAL_INDEX", "exact")
+    monkeypatch.setenv("RETRIEVAL_STRATEGY", "api_test")   # the throwaway table chunks_api_test
+    monkeypatch.setenv("RETRIEVAL_MODE", "hybrid_rerank")  # the mode that uses both connections
+    monkeypatch.setattr(M.A, "embedder", lambda name: None)
+    monkeypatch.setattr(hybrid, "embed_query", lambda text: np.eye(384, dtype=np.float32)[0])
+    monkeypatch.setattr(hybrid, "rerank", lambda query, hits, keep: hits[:keep])
+    monkeypatch.setattr(M.A, "_store", None)
+    monkeypatch.setattr(keyword, "_conn", None)
+    chunk = {"chunk_id": "T:1", "regulation": "AIA", "unit_type": "article", "article_key": "T:1", "articles": ["T:1"],
+             "paragraph": None, "title": "t", "text": "transparency", "content_hash": "1", "strategy": "api_test"}
+    admin = PgVectorStore("api_test", "exact")
+    try:
+        admin.reset("api_test")
+        admin.upsert([chunk], np.eye(384, dtype=np.float32)[:1])
+
+        def status():
+            return client.post("/search", json={"query": "transparency"}).status_code
+        assert status() == 200
+        with psycopg.connect(PG_DSN, autocommit=True) as conn:
+            for kept in (M.A._store.conn, keyword._conn):
+                conn.execute("SELECT pg_terminate_backend(%s)", (kept.info.backend_pid,))
+        assert [status(), status()] == [503, 200]
+    finally:
+        admin.conn.execute("DROP TABLE IF EXISTS chunks_api_test")
+        admin.conn.close()
+        for kept in (M.A._store and M.A._store.conn, keyword._conn):
+            if kept:
+                kept.close()
