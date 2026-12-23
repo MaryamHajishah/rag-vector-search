@@ -34,3 +34,4 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0025](0025-gemini-check-of-the-gold.md) | Gemini check of every answerable gold question before the freeze | accepted | 2026-12-22 |
 | [0026](0026-chatgpt-checks-of-the-gold.md) | ChatGPT checks of the gold after the Gemini check | accepted | 2026-12-22 |
 | [0027](0027-gold-dataset-v3-frozen.md) | Gold dataset v3.0 frozen | accepted | 2026-12-22 |
+| [0028](0028-judge-setup-and-validation.md) | Judge setup and its validation: gpt-oss-120b, one response per request, 30 calibration and 80 test questions | accepted | 2026-12-23 |

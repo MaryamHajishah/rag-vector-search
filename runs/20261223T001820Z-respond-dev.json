@@ -1,0 +1,69 @@
+{
+ "run_id": "20261223T001820Z-respond-dev",
+ "script": "respond",
+ "setup": "v1: qwen2.5:3b, vector, k 5, prompt v1, refusal inline, context off",
+ "status": "complete",
+ "started_utc": "2026-12-23T00:18:20+00:00",
+ "ended_utc": "2026-12-23T01:09:09+00:00",
+ "git": {
+  "sha": "7d703a675e98928abc5d097a2cc74920b3c9b639",
+  "dirty": true
+ },
+ "protocol": "v3.0",
+ "look": null,
+ "dataset": {
+  "file": "eval/gold/v3/dev.jsonl",
+  "version": "v3.0",
+  "schema": "v3",
+  "sha256": "959874c9490326dff1b029a0c8e8ce74540551063df32ad47e3d38be1cc30c2f",
+  "split": "dev",
+  "answerable": 75,
+  "unanswerable": 35
+ },
+ "models": {
+  "generator": "ollama qwen2.5:3b",
+  "embedding": "BAAI/bge-small-en-v1.5"
+ },
+ "config": {
+  "provider": "ollama",
+  "model": "qwen2.5:3b",
+  "store": "pgvector",
+  "index": "hnsw",
+  "strategy": "legal_unit",
+  "mode": "vector",
+  "threshold": "0.7229",
+  "k": 5,
+  "prompt": "v1",
+  "refusal": "inline",
+  "citation": "inline",
+  "grey_high": 0.67,
+  "expand": "off",
+  "expand_top": 10
+ },
+ "metrics": {},
+ "outcomes": {
+  "file": "eval/results/responses_v3_dev_v1.jsonl",
+  "sha256": "8deabec8d535fbe35e2141e96ec223814db2cf9be122ba544c8e47dcbefdc750",
+  "rows": 110,
+  "from_earlier_runs": 0
+ },
+ "counts": {
+  "answered": 49,
+  "refused_by_code": {
+   "below_threshold": 36,
+   "llm_not_covered": 25
+  }
+ },
+ "latency_ms": {
+  "n": 110,
+  "p50": 30553.3,
+  "p95": 69320.3
+ },
+ "llm": {
+  "calls": {
+   "ollama qwen2.5:3b": 74
+  },
+  "cache_hits": {},
+  "rate_limited": {}
+ }
+}
