@@ -8,7 +8,7 @@ Every report takes its intervals and tests from here. No model call and no file 
     paired_bootstrap(first, second) interval of the mean per-question difference (MRR, recall, ...)
     gate("Wrong refusal rate", 5, 120)
 """
-from math import ceil, comb, sqrt
+from math import ceil, comb, isqrt, sqrt
 from statistics import NormalDist
 
 import numpy as np
@@ -89,23 +89,26 @@ def gate(name: str, k: int, n: int) -> dict:
 
 
 def kappa(table) -> float | None:
-    """Cohen's kappa of two yes/no annotators. `table` counts yes-yes, yes-no, no-yes and no-no (first annotator, then the
-    second). None when it is undefined: no items, or both annotators gave the same single label to every item."""
-    yy, yn, ny, nn = (int(x) for x in table)
-    n = yy + yn + ny + nn
-    chance = (yy + yn) * (yy + ny) + (ny + nn) * (yn + nn)   # expected agreement times n squared
-    return None if chance == n * n else (n * (yy + nn) - chance) / (n * n - chance)
+    """Cohen's kappa of two annotators. `table` is their square count table read row by row, with a row per label of the
+    first annotator and a column per label of the second: yes-yes, yes-no, no-yes, no-no for two labels. None when it is
+    undefined: no items, or both annotators gave the same single label to every item."""
+    x = np.asarray(table, dtype=np.int64)
+    x = x.reshape(isqrt(x.size), -1)
+    n, same = int(x.sum()), int(np.trace(x))
+    chance = int(x.sum(axis=1) @ x.sum(axis=0))   # expected agreement times n squared
+    return None if chance == n * n else (n * same - chance) / (n * n - chance)
 
 
 def kappa_report(tables: list[list[int]], resamples: int, seed: int) -> dict:
-    """Kappa, raw agreement and the pooled 2x2 table over questions, each given as its own 2x2 counts (one item, many or
-    none). The 95 % percentile interval resamples questions, so the items of one question stay together. Resamples in
-    which kappa is undefined are left out and counted."""
-    x = np.asarray(tables, dtype=np.int64).reshape(-1, 4)
+    """Kappa, raw agreement and the pooled table over questions, each given as its own counts in the form of kappa() (one
+    item, many or none). The 95 % percentile interval resamples questions, so the items of one question stay together.
+    Resamples in which kappa is undefined are left out and counted."""
+    x = np.asarray(tables, dtype=np.int64).reshape(len(tables), -1 if len(tables) else 4)
     total = [int(v) for v in x.sum(axis=0)]
     items, value = sum(total), kappa(total)
     out = {"questions": int((x.sum(axis=1) > 0).sum()), "items": items, "table": total, "kappa": value, "low": None,
-           "high": None, "undefined_resamples": 0, "agreement": rate(total[0] + total[3], items), "text": f"n/a ({items} items)"}
+           "high": None, "undefined_resamples": 0, "text": f"n/a ({items} items)",
+           "agreement": rate(sum(total[::isqrt(len(total)) + 1]), items)}   # the diagonal of the table
     if value is None:
         return out
     drawn = x[np.random.RandomState(seed).randint(0, len(x), (resamples, len(x)))].sum(axis=1)
