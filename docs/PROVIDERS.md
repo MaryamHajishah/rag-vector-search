@@ -113,6 +113,29 @@ https://docs.cohere.com/reference/errors, https://cohere.com/pricing, https://co
 Sources: https://docs.mistral.ai/deployment/laplateforme/tier/, https://docs.mistral.ai/admin/billing-usage/subscriptions,
 https://docs.mistral.ai/api/endpoint/chat.
 
+## Terms of use
+
+Both pages were read on 23 Dec 2026 through a text extraction, not as a legal review.
+
+Gemini API Additional Terms of Service, effective 23 March 2026 (https://ai.google.dev/gemini-api/terms, which redirects to
+https://aistudio.google.com/docs/terms):
+
+- An API client that is made available to users in the EEA, Switzerland or the United Kingdom may use the paid services only. With
+  the free key this service is therefore for the owner's own local use. Offering it to others needs the paid tier, which
+  record 0016 rules out. The page does not say anything about a developer's own use of the free quota from these countries.
+- On unpaid services Google uses prompts and replies to improve its products, and human reviewers may read them. For users in the
+  EEA, Switzerland and the United Kingdom the page applies the data terms of the paid services to the free quota too, and under those
+  Google does not use prompts or replies to improve its products. The other notes on data use in this repository describe the general
+  rule for the free tier.
+- Personal, sensitive or confidential information must not be sent to the unpaid services. Users must be 18 or older.
+
+Qwen Research License Agreement, 19 September 2024, for `qwen2.5:3b`
+(https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE):
+
+- Use is allowed for non-commercial purposes only, which the licence defines as research or evaluation. Commercial use needs a
+  separate licence from Alibaba Cloud.
+- Whoever passes the model on must include the licence and its attribution notice. This repository does not contain the model.
+
 ## Considered and not used
 
 | Provider | What its documentation says | Why not |

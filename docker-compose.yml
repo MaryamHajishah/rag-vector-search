@@ -1,11 +1,13 @@
+# Every port is published on 127.0.0.1 only: Postgres has a public default password (local use only), Qdrant and Ollama
+# have none, and Docker's default (all interfaces) would open them to the local network.
 services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: rvs
-      POSTGRES_PASSWORD: rvs
+      POSTGRES_PASSWORD: rvs   # local use only
       POSTGRES_DB: rvs
-    ports: ["5433:5432"]   # 5433 on the host, so it does not clash with a local Postgres
+    ports: ["127.0.0.1:5433:5432"]   # 5433 on the host, so it does not clash with a local Postgres
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rvs -d rvs"]
@@ -14,7 +16,7 @@ services:
 
   qdrant:
     image: qdrant/qdrant:v1.20.2
-    ports: ["6333:6333", "6334:6334"]   # 6334 = gRPC, used by the client
+    ports: ["127.0.0.1:6333:6333", "127.0.0.1:6334:6334"]   # 6334 = gRPC, used by the client
     volumes: [qdrantdata:/qdrant/storage]
     healthcheck:
       test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
@@ -24,7 +26,7 @@ services:
   ollama:
     image: ollama/ollama:0.40.19
     profiles: [llm]   # not started by `make up`; `make llm-up` starts it and pulls the model
-    ports: ["11434:11434"]
+    ports: ["127.0.0.1:11434:11434"]
     volumes: [ollamadata:/root/.ollama]
     healthcheck:
       test: ["CMD", "ollama", "list"]
@@ -33,12 +35,36 @@ services:
 
   api:
     build: .
-    ports: ["8000:8000"]
-    env_file: .env   # retrieval, refusal and LLM settings; the three addresses below override .env's localhost ones
+    ports: ["127.0.0.1:8000:8000"]
+    security_opt: ["no-new-privileges:true"]   # no process can gain rights through a setuid file
+    cap_drop: [ALL]   # the server runs as a normal user on port 8000 and needs no Linux capability
+    # Only the settings the API reads; Compose takes the values from .env, the defaults are those of .env.example. Of the
+    # keys it gets the generator's and its own, not those of the evaluation (Groq, Cohere, Mistral).
     environment:
       PG_DSN: postgresql://rvs:rvs@postgres:5432/rvs
       QDRANT_URL: http://qdrant:6333
-      OLLAMA_URL: http://host.docker.internal:11434   # Ollama's port published on the host (make llm-up)
+      # Ollama on the host (make llm-up). For the ollama service of this file: API_OLLAMA_URL=http://ollama:11434
+      OLLAMA_URL: ${API_OLLAMA_URL:-http://host.docker.internal:11434}
+      API_KEY: ${API_KEY:-}   # empty: /search and /ask answer 503
+      ASK_PER_DAY: ${ASK_PER_DAY:-200}
+      LOG_QUESTIONS: ${LOG_QUESTIONS:-0}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      RETRIEVAL_STORE: ${RETRIEVAL_STORE:-pgvector}
+      RETRIEVAL_INDEX: ${RETRIEVAL_INDEX:-hnsw}
+      RETRIEVAL_STRATEGY: ${RETRIEVAL_STRATEGY:-legal_unit}
+      RETRIEVAL_MODE: ${RETRIEVAL_MODE:-article}
+      REFUSAL_THRESHOLD: ${REFUSAL_THRESHOLD:-0.6185}
+      ANSWER_K: ${ANSWER_K:-10}
+      PROMPT_VERSION: ${PROMPT_VERSION:-v2}
+      REFUSAL_DESIGN: ${REFUSAL_DESIGN:-inline}
+      CITATION_PASS: ${CITATION_PASS:-inline}
+      CONTEXT_EXPAND: ${CONTEXT_EXPAND:-unit}
+      CONTEXT_EXPAND_TOP: ${CONTEXT_EXPAND_TOP:-10}
+      GREY_HIGH: ${GREY_HIGH:-0.67}
+      CASCADE_MODEL: ${CASCADE_MODEL:-gemini-3.1-flash-lite}
     extra_hosts: ["host.docker.internal:host-gateway"]   # makes host.docker.internal work on Linux too
     volumes: [hfcache:/home/app/.cache/huggingface]   # models download once on first use, kept across rebuilds
     depends_on:

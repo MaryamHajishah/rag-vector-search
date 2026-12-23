@@ -2,31 +2,33 @@
 
     uvicorn rvs.api.main:app --port 8000
 
-GET  /health   both databases reachable: 200, else 503
+GET  /health   both databases reachable: 200, else 503. No key needed.
 POST /search   {query, k=5, regulation?} -> top k chunks with scores and timings
-POST /ask      {question} -> the answer() dict (answer, citations, refusal, timings, tokens, cost)
+POST /ask      {question} -> the answer() dict (answer, citations, refusal, timings, tokens, cost) and `notice`
+/search and /ask need the header X-API-Key (API_KEY in the environment). Key, size and request limits and the error
+texts are in rvs.api.protect.
 Retrieval settings come from the environment / .env, as for rvs.generate.answer (RETRIEVAL_STORE, _INDEX,
 _STRATEGY, _MODE, REFUSAL_THRESHOLD, LLM_PROVIDER, ...). Empty text gives 422.
 """
-import threading
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from rvs.generate import answer as A  # first: it loads .env before the store modules read PG_DSN / QDRANT_URL
+from rvs.api.protect import MAX_TEXT, BodyLimit, guarded, limiter, require_key
 from rvs.retrieve.hybrid import CANDIDATES, retrieve
 from rvs.stores.pgvector_store import PG_DSN
 from rvs.stores.qdrant_store import QDRANT_URL
 
-Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]  # "" and "   " are rejected
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT)]  # "" and "   " are rejected
 HIT_FIELDS = ("regulation", "article_key", "articles", "title", "text")
-# One shared database connection and one CPU for the models: requests run one at a time, so two
-# requests never interleave transactions on the same psycopg connection.
-_lock = threading.Lock()
+NOTICE = ("Based on the AI Act, the GDPR and the MDR as first published in the Official Journal, without later amendments; "
+          "check the current text on EUR-Lex.")
 app = FastAPI(title="rag-vector-search")
+app.add_middleware(BodyLimit)
 
 
 class SearchRequest(BaseModel):
@@ -66,6 +68,7 @@ class AskResponse(BaseModel):
     tokens_in: int
     tokens_out: int
     cost_usd: float | None
+    notice: str
 
 
 def postgres_ok() -> bool:
@@ -95,17 +98,19 @@ def health() -> JSONResponse:
     return JSONResponse({"status": "ok" if ok else "unavailable", **checks}, status_code=200 if ok else 503)
 
 
-@app.post("/search", response_model=SearchResponse)
+@app.post("/search", response_model=SearchResponse, dependencies=[Depends(require_key)])
 def search(req: SearchRequest) -> dict:
-    s = A.settings()
-    with _lock:
+    limiter.take("search")
+    with guarded():
+        s = A.settings()
         hits, ms = retrieve(req.query, A.store(s), s["strategy"], s["mode"], req.regulation, req.k)
     return {"hits": [{"chunk_id": h.chunk_id, "score": h.score, **{f: h.payload[f] for f in HIT_FIELDS}}
                      for h in hits],
             "timings_ms": {k: round(v, 1) for k, v in ms.items()}}
 
 
-@app.post("/ask", response_model=AskResponse)
+@app.post("/ask", response_model=AskResponse, dependencies=[Depends(require_key)])
 def ask(req: AskRequest) -> dict:
-    with _lock:
-        return A.answer(req.question)
+    limiter.take("ask")
+    with guarded():
+        return A.answer(req.question) | {"notice": NOTICE}

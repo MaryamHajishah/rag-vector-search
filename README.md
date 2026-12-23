@@ -52,12 +52,16 @@ In order:
 ## API (Docker)
 
     make up
-    docker compose up -d --build api
+    docker compose up -d --build api   # first set API_KEY in .env (openssl rand -hex 32)
     curl -s localhost:8000/health
+    curl -s localhost:8000/ask -H "X-API-Key: <your key>" -H "Content-Type: application/json" \
+         -d '{"question": "When is an AI system considered high-risk?"}'
 
 `GET /health` checks that Postgres and Qdrant are reachable. `POST /search` takes `{"query", "k", "regulation"}`
 and returns the top chunks with their scores. `POST /ask` takes `{"question"}` and returns the answer with its
-citations, or a refusal. Settings come from `.env`. The image does not contain model weights: the API downloads
+citations, or a refusal. Both need the key, accept at most 1,000 characters and are limited per minute
+([`SECURITY.md`](SECURITY.md)). With the free Gemini key the service is for your own local use only, and `qwen2.5:3b` is for
+non-commercial use only ([`docs/PROVIDERS.md`](docs/PROVIDERS.md), "Terms of use"). Settings come from `.env`. The image does not contain model weights: the API downloads
 them on first use into the `hfcache` volume.
 
 ## Design choices
