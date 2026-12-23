@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PYTHONPATH=/app/src
 WORKDIR /app
 # Exact versions from requirements.txt. The CPU build of torch exists only on PyTorch's own index, so it comes first; the
