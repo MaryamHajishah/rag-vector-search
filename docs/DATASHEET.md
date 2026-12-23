@@ -141,6 +141,9 @@ legal texts, and the corpus is the three acts.
   as ChatGPT (record 0026).
 - The gold covers the three acts as published in the Official Journal, in English: no amendments, case law, national
   law or guidance. Unanswerable questions are "not answered by these three texts", not "not answered by EU law".
+- The law has changed since. The AI Act was changed by Regulation (EU) 2026/1744, in force since 27 July 2026, and the
+  MDR has also been amended, so some reference answers, dates above all, no longer match the law in force. The dataset
+  stays on the published text until the final test (record 0032).
 
 ## Uses
 
@@ -154,3 +157,9 @@ it is not a legal reference.
 After the freeze (record 0027) the three files are fixed by the SHA-256 in `eval/gold/v3/MANIFEST.json`, and a test
 fails on any change. A correction after the freeze is a new dataset version with its own decision record. It is
 applied to every setup that is compared, and the earlier version stays in the git history.
+
+## Licence
+
+The questions, key facts, reference answers, adjudication and labels are under CC BY 4.0 (`eval/LICENSE.md`; record 0030).
+Not covered are the text of the acts (EUR-Lex, © European Union), the second annotator's replies and labels
+(Cohere trial key: no production or commercial use) and text written by other models. The dataset is not legal advice.

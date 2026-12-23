@@ -4,7 +4,8 @@ OLLAMA_MODEL ?= $(or $(shell sed -n 's/^OLLAMA_MODEL=//p' .env 2>/dev/null),qwen
 
 .PHONY: llm-check regression runs s15-resume s15b-resume install up down ps test download chunk embed index eval-baseline eval-grid llm-up llm-down ci-local eval-cv sync compare
 
-install:  ; pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
+# The exact versions of requirements.txt, as CI and the image install them. The CPU build of torch exists only on PyTorch's index.
+install:  ; pip install --no-deps "$$(grep ^torch== requirements.txt)" --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt
 # Only the databases: the api service is built and started with docker compose up -d --build api.
 up:       ; docker compose up -d --wait postgres qdrant
 down:     ; docker compose down

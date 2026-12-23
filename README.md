@@ -3,6 +3,11 @@
 The project is being redesigned for production legal question answering: see [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
 Decisions and their evidence are recorded in [`docs/decisions/`](docs/decisions/README.md).
 
+> **Law version.** The answers use the three acts as first published in the Official Journal (AI Act 2024, GDPR 2016, MDR 2017).
+> Later amendments are not included. The AI Act was changed by Regulation (EU) 2026/1744, in force since 27 July 2026, and the MDR has also
+> been amended, so some answers, dates above all, no longer match the law in force. Check the current text on EUR-Lex. This
+> is a research project, not legal advice.
+
 Question answering over three EU regulations (AI Act, GDPR, Medical Device Regulation). Each answer cites the
 chunks it used, or the system refuses. The focus is the retrieval layer: the same chunks are indexed in
 PostgreSQL + pgvector (exact, HNSW, IVFFlat) and in Qdrant, and vector, hybrid and reranked retrieval are each
@@ -23,9 +28,9 @@ split needs `--final-exam`.
 
 In order:
 
-    python3 -m venv .venv && . .venv/bin/activate
+    python3.11 -m venv .venv && . .venv/bin/activate   # Python 3.11.5 or newer, as in CI and the image
     export PYTHONPATH=src              # for the python commands below; make sets it itself
-    make install                       # CPU torch, then requirements.txt
+    make install                       # CPU torch, then the exact versions of requirements.txt
     cp .env.example .env
     make up                            # Postgres + pgvector, Qdrant
     make download chunk embed index    # corpus, chunks, embeddings, all indexes
@@ -47,12 +52,16 @@ In order:
 ## API (Docker)
 
     make up
-    docker compose up -d --build api
+    docker compose up -d --build api   # first set API_KEY in .env (openssl rand -hex 32)
     curl -s localhost:8000/health
+    curl -s localhost:8000/ask -H "X-API-Key: <your key>" -H "Content-Type: application/json" \
+         -d '{"question": "When is an AI system considered high-risk?"}'
 
 `GET /health` checks that Postgres and Qdrant are reachable. `POST /search` takes `{"query", "k", "regulation"}`
 and returns the top chunks with their scores. `POST /ask` takes `{"question"}` and returns the answer with its
-citations, or a refusal. Settings come from `.env`. The image does not contain model weights: the API downloads
+citations, or a refusal. Both need the key, accept at most 1,000 characters and are limited per minute
+([`SECURITY.md`](SECURITY.md)). With the free Gemini key the service is for your own local use only, and `qwen2.5:3b` is for
+non-commercial use only ([`docs/PROVIDERS.md`](docs/PROVIDERS.md), "Terms of use"). Settings come from `.env`. The image does not contain model weights: the API downloads
 them on first use into the `hfcache` volume.
 
 ## Design choices
@@ -130,3 +139,10 @@ The corpus and the fixture contain text of Regulation (EU) 2024/1689 (AI Act), R
 and Regulation (EU) 2017/745 (MDR) from EUR-Lex. EU legal texts may be reused under Commission Decision
 2011/833/EU on the reuse of Commission documents, on condition that the source is acknowledged.
 Source: EUR-Lex, © European Union.
+
+## Licence
+
+The code and documentation are under the Apache License 2.0 ([`LICENSE`](LICENSE), [`NOTICE`](NOTICE)). The project's own
+evaluation data (questions, key facts, reference answers, adjudication and labels) is under CC BY 4.0.
+[`eval/LICENSE.md`](eval/LICENSE.md) says how to credit it and what is not covered: the text of the acts, the second
+annotator's replies, and text written by other models.

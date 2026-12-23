@@ -27,6 +27,8 @@ A wrong or misgrounded answer is worse than a wrong refusal (the project owner, 
 
 - Hardware: one CPU laptop (Intel Core i7-10510U, 15 GiB RAM, Docker capped at 3.9 GB).
 - Cost: free API tiers only.
+- Local use only on the free tier: the Gemini terms require the paid services for a client offered to users in the EEA, Switzerland
+  or the United Kingdom (`docs/PROVIDERS.md`, "Terms of use").
 - Language: English.
 - Corpus: the three acts as published in the Official Journal. No amendments, no case law, no national law.
 
@@ -71,9 +73,25 @@ These gates apply to the instruments, not to the system.
 - A rerun from the response cache reproduces every number exactly, and a live rerun lands inside the reported
   intervals.
 
+## Security
+
+Decided in record 0031. The API requirements are tested in `tests/test_api.py`.
+
+- `/search` and `/ask` answer only with the right `X-API-Key`, and not at all when `API_KEY` is not set. `/health` is open.
+- A question or query longer than 1,000 characters gets 422, a body above 16 KB 413.
+- At most 10 `/ask` and 60 `/search` requests a minute and `ASK_PER_DAY` `/ask` requests in 24 hours; above that 429 with `Retry-After`.
+- An error reply has a fixed text without details, and no provider, database or settings error stops the server. After
+  a database restart one request may fail; the next one opens a new connection.
+- Every `/ask` reply carries the notice on the law version.
+- The query log of the API holds no question text unless `LOG_QUESTIONS=1`.
+- No container port is reachable from another machine (`docker compose ps` shows 127.0.0.1 only), and the API container gets no key
+  that it does not use.
+- CI has read-only permissions and pinned actions. CI, the image and `make install` install the exact
+  versions in `requirements.txt`; `requirements.in` is the readable source.
+
 ## Out of scope
 
 Agent frameworks (LangChain, LangGraph, LlamaIndex), MCP, cloud deployment, Kubernetes, a UI, other vector
-databases, fine-tuning, multilingual questions, auth and streaming.
+databases, fine-tuning, multilingual questions, user accounts and streaming.
 
 Query rewriting is allowed only through an experiment of the improvement phase that has its own decision record.

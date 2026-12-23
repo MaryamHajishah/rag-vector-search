@@ -59,3 +59,6 @@ the GDPR and the MDR (`RESULTS.md`, "Corpus and chunks").
   `data/raw/` rather than fetched in that run. How the files first got there (fetched by the script or saved from a
   browser) is not recorded.
 * Related: record 0002 (chunking), record 0017 (scope).
+* 23 Dec 2026: the AI Act was changed by Regulation (EU) 2026/1744, in force since 27 July 2026, and the MDR has also been
+  amended. The corpus does not include these changes, so some answers, dates above all, no longer match the law in force.
+  Record 0032 keeps the published text until the final test.
