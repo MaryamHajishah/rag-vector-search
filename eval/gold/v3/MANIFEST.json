@@ -1,6 +1,6 @@
 {
- "dataset": "v3.0-rc.1",
- "status": "adjudicated, before freeze",
+ "dataset": "v3.0",
+ "status": "frozen",
  "date": "2026-12-22",
  "files": {
   "dev.jsonl": {

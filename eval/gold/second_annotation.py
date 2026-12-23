@@ -554,6 +554,8 @@ def report_split(split: str, counts: dict, wrong: list[tuple[str, str]]) -> None
 def apply(chunks: dict[str, dict], review: Path, out: Path, embed=embedder) -> int:
     """Apply both annotations and the adjudication, check, and write the three files and the manifest. Returns the number
     of problems; nothing is written when there is one."""
+    if dataset().get("status") == "frozen":
+        raise SystemExit("eval/gold/v3 is frozen (record 0027); a change is a new dataset version with its own record")
     if (version := dataset()["dataset"]) not in (BEFORE, AFTER):
         raise SystemExit(f"eval/gold/v3 holds dataset {version}; apply reads {BEFORE} (or its own {AFTER})")
     merged, bad = {}, 0

@@ -2,8 +2,8 @@
 
 This datasheet follows the questions of Gebru et al. (2021), "Datasheets for Datasets",
 https://arxiv.org/abs/1803.09010. It gives aggregates only: the validation and final questions are held out
-(`docs/EVAL.md`, sections 6 and 8). Version described: `v3.0-rc.1` (`eval/gold/v3/MANIFEST.json`), adjudicated and
-not yet frozen. The freeze is record 0027.
+(`docs/EVAL.md`, sections 6 and 8). Version described: `v3.0` (`eval/gold/v3/MANIFEST.json`), frozen on 22 Dec 2026
+by record 0027 (accepted). It has the same files as the adjudicated `v3.0-rc.1`.
 
 ## Motivation
 
@@ -130,7 +130,6 @@ legal texts, and the corpus is the three acts.
   114. The primary annotator verified all of them and also adjudicated every disagreement.
 - Agreement is measured against one second annotator. Its labels may share errors with the primary annotation that
   neither kappa can show.
-- No split has a kappa below 0.6.
 - The questions and candidate passages of every split went to Cohere's API without a training opt-out: the opt-out
   needs a payment method on file, which this project never adds (records 0016 and 0024). No Cohere model may be used
   as generator or judge on this dataset.

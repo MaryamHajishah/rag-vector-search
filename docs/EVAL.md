@@ -53,7 +53,7 @@ paragraph, a recital, an annex section, or a part of one of these when it is too
 | `reference_answer` | string | at most 3 sentences, containing every key fact |
 | `no_fixed_value` | bool | true when the question asks for a figure or deadline and the acts address the point without setting one |
 | `source` | object | `drafted_by`, `verified_by`, `date` |
-| `annotations` | object | `primary`, `secondary`, `adjudicated`: each with `by`, `date`, `answerable`, `units`; `adjudicated` also has `reason` |
+| `annotations` | object | `primary`, `secondary`, `adjudicated`: each with `by`, `date`, `answerable`, `units`; `adjudicated` also has `reason`; `secondary` is null where the second annotator's reply was invalid (9 questions) |
 | `unanswerable_reason` | string | unanswerable only: why the acts do not answer it, and which source would |
 | `grep_check` | list of {`pattern`, `hits`} | unanswerable only: the searches made in the corpus and what they found |
 

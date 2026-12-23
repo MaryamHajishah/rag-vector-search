@@ -497,6 +497,8 @@ def near_duplicates(questions: list[dict], embed=embedder) -> list[tuple[str, st
 def apply(chunks: list[dict], review: Path, out: Path, embed=embedder) -> int:
     """Merge the used blocks into the v3 files, check them and write the files and the manifest. Returns the number of
     problems; nothing is written when there is one. Prints counts, and ids and texts for dev only."""
+    if (out / "MANIFEST.json").exists() and json.loads((out / "MANIFEST.json").read_text()).get("status") == "frozen":
+        raise SystemExit("eval/gold/v3 is frozen (record 0027); a change is a new dataset version with its own record")
     by_id = {c["chunk_id"]: c for c in chunks}
     bad, merged, notes = 0, {}, []
     for split in SPLITS:
