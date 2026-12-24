@@ -1,0 +1,120 @@
+{
+ "run_id": "20261224T141016Z-judge_v3-dev",
+ "script": "judge_v3",
+ "setup": "judge dev_calibration, judge_v2, effort medium",
+ "status": "complete",
+ "started_utc": "2026-12-24T14:10:16+00:00",
+ "ended_utc": "2026-12-24T14:18:39+00:00",
+ "git": {
+  "sha": "0c3ddab3fdbfe2e0b24c93420f34c3226f05e67d",
+  "dirty": false
+ },
+ "protocol": "v3.0",
+ "look": null,
+ "dataset": {
+  "file": "eval/gold/v3/dev.jsonl",
+  "version": "v3.0",
+  "schema": "v3",
+  "sha256": "959874c9490326dff1b029a0c8e8ce74540551063df32ad47e3d38be1cc30c2f",
+  "split": "dev",
+  "answerable": 19,
+  "unanswerable": 3
+ },
+ "models": {
+  "judge": "groq/openai/gpt-oss-120b"
+ },
+ "config": {
+  "rows": "dev_calibration",
+  "prompt": "judge_v2.txt",
+  "prompt_sha256": "f18149d590d6e95378426fb7cf1fb63ffeebbabaaf2f114f497a123d9006d03b",
+  "reasoning_effort": "medium",
+  "temperature": 0,
+  "seeds": [
+   20261223,
+   20261224
+  ],
+  "dev_sheet.jsonl": "a51edfebe6597d3b62fa900a50056afb6c787392ef046fb1a0dae45455c3a148",
+  "dev_split.json": "2193bfdf68808c56f2abf394d853d17194043d22f10268cb1f8ab4aec6551b79",
+  "dev_reference.jsonl": "c3095518955590c2707fc45bfdf157f83581e724173f96bc0693d17270366d5b"
+ },
+ "metrics": {
+  "kappa correctness": {
+   "questions": 22,
+   "items": 35,
+   "table": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    12,
+    3,
+    0,
+    0,
+    3,
+    10,
+    0,
+    1,
+    0,
+    2,
+    3
+   ],
+   "kappa": 0.5512820512820513,
+   "low": 0.3314696698188528,
+   "high": 0.7428007926418903,
+   "undefined_resamples": 0,
+   "text": "0.551 (35 items) [0.33, 0.74]",
+   "agreement": {
+    "k": 25,
+    "n": 35,
+    "value": 0.7142857142857143,
+    "low": 0.5494506513681737,
+    "high": 0.8367346376356531,
+    "text": "0.714 (25/35) [0.55, 0.84]"
+   }
+  },
+  "kappa groundedness": {
+   "questions": 19,
+   "items": 28,
+   "table": [
+    25,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1
+   ],
+   "kappa": 0.5757575757575758,
+   "low": 0.0,
+   "high": 1.0,
+   "undefined_resamples": 67,
+   "text": "0.576 (28 items) [0.00, 1.00]",
+   "agreement": {
+    "k": 26,
+    "n": 28,
+    "value": 0.9285714285714286,
+    "low": 0.7735463743160096,
+    "high": 0.9801879358846942,
+    "text": "0.929 (26/28) [0.77, 0.98]"
+   }
+  }
+ },
+ "outcomes": {
+  "file": "eval/results/judge_v3_dev_calibration_judge_v2_medium.jsonl",
+  "sha256": "074f1809351570e694cc35dcf15ebf92006619e775c36750b035618bfd67359d",
+  "rows": 35,
+  "from_earlier_runs": 3
+ },
+ "llm": {
+  "calls": {
+   "groq openai/gpt-oss-120b": 52
+  },
+  "cache_hits": {},
+  "rate_limited": {
+   "groq openai/gpt-oss-120b": 19
+  }
+ }
+}
