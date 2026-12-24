@@ -36,7 +36,7 @@ Name the dataset version (`eval/gold/v3/MANIFEST.json`), and say so if you chang
   (`docs/PROVIDERS.md`, "Cohere"). They are published only so that the agreement figures can be checked.
 * **Responses and drafts written by other models.** They stay under the terms of their providers. Examples are the
   question drafts in the files of `eval/gold/review/` ending in `_new_drafts.jsonl`, the flags quoted in the Gemini and
-  ChatGPT check notes, and the system responses in `eval/labels/` and `eval/correctness_v2_dev.csv`.
+  ChatGPT check notes, and the system responses in `eval/labels/`, `eval/security/` and `eval/correctness_v2_dev.csv`.
 
 ## No legal advice
 
