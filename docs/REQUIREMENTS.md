@@ -1,7 +1,7 @@
 # Requirements
 
 Status: accepted by Maryam Hajishah (project owner), 10 Dec 2026. Definitions of every metric: `docs/EVAL.md` (protocol v3.0,
-record 0020).
+record 0020). The parts below that name v3.1 are proposed by record 0033 and not in force until it is accepted.
 
 The decisions behind this file are `docs/decisions/0017-scope-and-out-of-scope.md` and
 `docs/decisions/0018-evaluation-first-redesign.md`.
@@ -43,8 +43,16 @@ A gate passes when the point estimate meets the target and the 95 % Wilson bound
 | Hallucination rate | incorrect or misgrounded answers / all answered questions | <= 0.05 | upper <= 0.10 |
 | Correct refusal rate | refused unanswerable / unanswerable | >= 0.95 | lower >= 0.85 |
 | Wrong refusal rate | refused answerable / answerable | <= 0.05 | upper <= 0.12 |
-| Fully correct rate | correct and complete answers / answerable | >= 0.80 | lower >= 0.70 |
+| Fully correct rate | correct and complete answers / answerable; under v3.1 complete means every needed key fact | >= 0.80 | lower >= 0.70 |
 | Grounded rate | grounded / correct or partly correct answers | >= 0.90 | lower >= 0.80 |
+
+Under v3.1:
+
+- The strict fully correct rate, in which every key fact counts, is reported next to the fully correct rate everywhere. The target
+  and the floor apply to the rate in the table. If the two annotators of the marks do not reach the kappa below, they apply to the
+  strict rate.
+- The hallucination rate and the grounded rate have to pass with both sets of citation labels, those of Claude and those of the
+  judge (`docs/EVAL.md`, sections 7 and 10).
 
 ## Diagnostics
 
@@ -61,6 +69,8 @@ These gates apply to the instruments, not to the system.
 
 - Gold: inter-annotator Cohen's kappa >= 0.6 on answerability and on gold units, and every disagreement is
   adjudicated.
+- Marks of the key facts (v3.1): Cohen's kappa >= 0.6 in total between two annotators, and every disagreement is decided with a
+  reason.
 - Judge: kappa >= 0.6 against the adjudicated labels on each dimension (correctness, groundedness). Below that, the
   metric uses the adjudicated reference labels only. These labels are made by an LLM annotator (Claude) and checked
   by a second model and a spot check by the project owner; the project has no human expert labels, and the results

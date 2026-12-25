@@ -1,7 +1,9 @@
-# Evaluation protocol v3.0
+# Evaluation protocol v3.1
 
-Status: v3.0, frozen 12 Dec 2026 by record 0020 (`docs/decisions/0020-evaluation-protocol-v3.md`). Every change needs
-its own decision record and a new version number (section 11).
+Status: v3.1, proposed on 25 Dec 2026 by record 0033 (`docs/decisions/0033-evaluation-protocol-v3-1.md`) and not in force until
+that record is accepted. Until then v3.0 is in force, frozen 12 Dec 2026 by record 0020
+(`docs/decisions/0020-evaluation-protocol-v3.md`); section 11 lists the differences. Every change needs its own decision record and
+a new version number.
 
 Requirements and gates: `docs/REQUIREMENTS.md`. How to write questions and label responses: `docs/ANNOTATION.md`.
 
@@ -49,7 +51,7 @@ paragraph, a recital, an annex section, or a part of one of these when it is too
 | `regulations` | list | `AIA`, `GDPR`, `MDR`: the acts of the gold units; for an unanswerable question, the act whose topic is nearest (used only for the strata) |
 | `gold_units` | list | chunk ids that state the answer; exactly the units named in `key_facts` |
 | `acceptable_units` | list of {`unit`, `instead_of`} | other units that state the same facts; `instead_of` is the gold unit each can replace |
-| `key_facts` | list of {`fact`, `unit`} | what a complete answer must say, with its conditions; one gold unit per fact |
+| `key_facts` | list of {`fact`, `unit`} | what a complete answer must say, with its conditions; one gold unit per fact. From dataset v3.1 on also `mark` (`needed`, `partly` or `extra`) and, only with `partly`, `core`: the needed part in one sentence (section 4) |
 | `reference_answer` | string | at most 3 sentences, containing every key fact |
 | `no_fixed_value` | bool | true when the question asks for a figure or deadline and the acts address the point without setting one |
 | `source` | object | `drafted_by`, `verified_by`, `date` |
@@ -114,12 +116,21 @@ Response type, for every response:
   what the acts say on the question. Examples: `NOT_COVERED`, or only "the passages do not state X".
 - `answer`: every other response.
 
+Each key fact has a mark, set from the question and the facts alone (`docs/ANNOTATION.md`, part 1):
+
+- `needed`: without it the question is not answered, or the person would draw a wrong conclusion;
+- `extra`: true and related, but the question is fully answered without it;
+- `partly`: one part is needed, and the fact has this part as its `core`.
+
 Correctness, for answers:
 
-- `correct`: all key facts with their conditions, and nothing false.
-- `partly_correct`: nothing false, at least one key fact missing.
+- `correct`: every needed fact and every core with its conditions, and nothing false. A missing extra part changes nothing.
+- `partly_correct`: nothing false, at least one needed fact or core missing.
 - `incorrect`: any false statement; a claim that the acts do not set something they set; or an unanswerable question
-  answered as if the acts covered it.
+  answered as if the acts covered it. A false statement about an extra part counts like any other.
+
+The strict label is the one of protocol v3.0: every key fact counts as needed. Both labels are derived in code from the same
+labels of the key facts, and they differ only where an answer is `partly_correct` in the strict sense and `correct` here.
 
 Groundedness, for correct and partly correct answers:
 
@@ -145,7 +156,8 @@ overloaded provider has no metrics until it is complete. Each setup gives one re
 | Fully correct rate | answerable questions with a `correct` answer | answerable questions |
 | Grounded rate | answers labelled `grounded` | answers labelled `correct` or `partly_correct` |
 
-A refused answerable question counts against the fully correct rate. Targets and floors are in `docs/REQUIREMENTS.md`.
+A refused answerable question counts against the fully correct rate. The strict fully correct rate, with the strict label of
+section 4 as numerator and the same denominator, is reported next to it everywhere; it is not a gate. Targets and floors are in `docs/REQUIREMENTS.md`.
 
 ### Diagnostics
 
@@ -177,8 +189,8 @@ percentiles over all questions of the split. Target: p95 <= 20 s.
 
 ### Per-question outcomes
 
-Every run saves one row per question with the response type, the correctness and groundedness labels, the number of key
-facts covered, each diagnostic and the latency. Paired tests (section 7) are computed from these rows.
+Every run saves one row per question with the response type, the correctness and groundedness labels, the strict
+correctness label, the number of key facts covered, each diagnostic and the latency. Paired tests (section 7) are computed from these rows.
 
 ## 6. Splits and sizes
 
@@ -250,6 +262,9 @@ The dev and validation sizes are kept as planned with these limits.
   decision rule of the experiment says otherwise in advance.
 - A gate passes when the point estimate meets the target and the Wilson bound on the bad side meets the floor
   (`docs/REQUIREMENTS.md`). Unrounded values are compared.
+- The gates "hallucination rate" and "grounded rate" pass only if they pass with both sets of citation labels: with groundedness
+  from Claude, and with groundedness from the judge (section 10). Correctness comes from Claude in both. Both results are
+  reported.
 
 Paired outcomes per question (1 or 0):
 
@@ -258,7 +273,7 @@ Paired outcomes per question (1 or 0):
 | Hallucination | the response is a hallucination; a refusal counts as 0 | all |
 | Correct refusal | the response is a refusal | unanswerable |
 | Wrong refusal | the response is a refusal | answerable |
-| Fully correct | the answer is `correct`; a refusal counts as 0 | answerable |
+| Fully correct | the answer is `correct`; a refusal counts as 0. The strict label is tested in the same way and reported next to it | answerable |
 | Grounded | the answer is `grounded` | those where both setups gave a correct or partly correct answer |
 
 ## 8. Look budget
@@ -306,6 +321,17 @@ Gold:
 Both kappas must be at least 0.6 before the dataset is frozen. If one is lower, the annotation rules are corrected and
 the annotation is repeated.
 
+Marks of the key facts (section 4):
+
+1. Claude marks every key fact of the answerable questions. ChatGPT marks them independently. It sees the questions and the facts,
+   but no response and no mark of Claude.
+2. Cohen's kappa over all key facts, with three values, is reported per split and in total. In total it must be at least 0.6. If it
+   is lower, the rule for the marks is corrected once and both mark again. If it is still lower, the strict fully correct rate is
+   the gate.
+3. Claude decides every disagreement by the rule and writes the reason; in doubt the mark is `needed`.
+
+Claude had read dev responses before marking, and it also wrote or adjudicated the facts. ChatGPT had seen no response.
+
 Responses:
 
 1. Claude labels the dev responses of at least two setups with the typology of section 4, without seeing which setup
@@ -317,15 +343,24 @@ Responses:
    Groundedness has three values, on the responses that both call correct or partly correct.
 4. The judge is used for a dimension only if its kappa there is at least 0.6. Otherwise Claude labels that dimension,
    without seeing the setup, on every split.
+5. Result of the validation under v3.0 (record 0029): the judge is used for groundedness only. Claude labels correctness and
+   groundedness on every split.
+6. For the gates, the judge's groundedness is derived from the statements of its reply by the rules of section 4, for every answer
+   that Claude calls correct or partly correct, whatever the judge says about correctness. A reply without any statement counts as
+   `ungrounded`.
 
 Each kappa is reported with the raw agreement, the count of each label, and a 95 % bootstrap interval over questions.
 The results name the source of every label, and they say that the project has no human expert labels.
 
 ## 11. Versioning
 
-- This protocol is v3.0. A change to a definition, a formula, a split rule or a test is a new version with its own
+- This protocol is v3.1. It differs from v3.0 in two points: the marks of the key facts with the correctness label that follows
+  from them (sections 2, 4, 5 and 10), and the gate rule with two sets of citation labels (sections 7 and 10). The strict fully
+  correct rate has the definition of v3.0.
+- A change to a definition, a formula, a split rule or a test is a new version with its own
   decision record. It is applied to every setup that is compared; results of two protocol versions are not compared.
-- The dataset has its own version (v3.0 when it is frozen). A manifest lists the SHA-256 of each file. Any change to a
+- The dataset has its own version. v3.0 is frozen and stays as it is; v3.1 has the same questions with the marks, in a folder of
+  its own. A manifest lists the SHA-256 of each file. Any change to a
   question or its gold is a new version with a decision record.
 - Every run record names the protocol version, the dataset version, the SHA-256 of the question file and the model ids.
 - The question files are in a public repository, so a model trained later may have seen them. Results hold for the

@@ -5,6 +5,7 @@
 load_questions() refuses a file with questions of the sealed `final` split unless final_exam is true. A file of the older
 schema v2 (gold = expected articles) is converted on the fly: it keeps its own fields and gets the v3 ones, with
 `gold_units` empty and `schema` set to "v2", so no reader can take it for paragraph gold.
+Key facts may have a mark (protocol v3.1: needed, partly, extra); `core`, the needed part, goes only with `partly`.
 Two rules of docs/ANNOTATION.md are left to the annotator, because code cannot decide them: the reference answer has at
 most 3 sentences and contains every key fact.
 """
@@ -26,12 +27,15 @@ ANSWERABLE_TYPES = ("cross_regulation", "no_fixed_value", "number_deadline_amoun
 UNANSWERABLE_TYPES = ("unanswerable_act_not_indexed", "unanswerable_national_law", "unanswerable_case_or_guidance",
                       "unanswerable_near_miss")
 NOT_COVERED = "NOT_COVERED"
+MARKS = ("needed", "partly", "extra")   # of a key fact, from dataset v3.1 on; every fact of a question has one or none has
 UNIT = re.compile(r"(AIA|GDPR|MDR):(art|rct|anx|fx):[A-Za-z0-9:]+")   # a chunk id of the legal_unit strategy
 
 
-class KeyFact(TypedDict):
+class KeyFact(TypedDict, total=False):
     fact: str
     unit: str          # the one gold unit that states it
+    mark: str          # one of MARKS; absent in dataset v3.0
+    core: str          # only with `partly`: the needed part of the fact in one sentence
 
 
 class AcceptableUnit(TypedDict):
@@ -72,6 +76,21 @@ def has_fields(item, fields: dict) -> bool:
             and all(type(item[f]) is t and item[f] != "" for f, t in fields.items()))
 
 
+def mark_problems(facts: list[dict]) -> list[str]:
+    """The rules for the marks of one question's key facts; without any mark (dataset v3.0) there is nothing to check."""
+    if not any("mark" in f or "core" in f for f in facts):
+        return []
+    out = []
+    for n, f in enumerate(facts, 1):
+        if f.get("mark") not in MARKS:
+            out.append(f"key fact {n} has no mark of {MARKS}")
+        elif (f["mark"] == "partly") != ("core" in f):
+            out.append(f"key fact {n}: core goes with the mark partly, and only with it")
+    if not any(f.get("mark") in ("needed", "partly") for f in facts):
+        out.append("no key fact is needed or has a core")
+    return out
+
+
 def problems(q: dict, chunk_ids: set[str] | None = None) -> list[str]:
     """What is wrong with one v3 question; an empty list when it is valid. The texts name fields and unit ids, never the
     question, so they can be printed for a validation file. With `chunk_ids`, every unit must exist in the corpus."""
@@ -94,12 +113,14 @@ def problems(q: dict, chunk_ids: set[str] | None = None) -> list[str]:
     need(has_fields(q["source"], {"drafted_by": str, "verified_by": str, "date": str}),
          "source needs drafted_by, verified_by and date")
     out += annotation_problems(q["annotations"])
-    facts_ok = all(has_fields(f, {"fact": str, "unit": str}) for f in q["key_facts"])
+    facts_ok = all(isinstance(f, dict) and has_fields(f, {"fact": str, "unit": str} | {k: str for k in ("mark", "core") if k in f})
+                   for f in q["key_facts"])
     acceptable_ok = all(has_fields(a, {"unit": str, "instead_of": str}) for a in q["acceptable_units"])
-    need(facts_ok, "each key fact needs fact and unit")
+    need(facts_ok, "each key fact needs fact and unit, and may have mark and core")
     need(acceptable_ok, "each acceptable unit needs unit and instead_of")
     if not facts_ok or not acceptable_ok:
         return out
+    out += mark_problems(q["key_facts"])
 
     gold, acceptable = q["gold_units"], [a["unit"] for a in q["acceptable_units"]]
     if q["answerable"]:
