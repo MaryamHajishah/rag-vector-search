@@ -1,7 +1,7 @@
 # Requirements
 
-Status: accepted by Maryam Hajishah (project owner), 10 Dec 2026. Definitions of every metric: `docs/EVAL.md` (protocol v3.0,
-record 0020). The parts below that name v3.1 are proposed by record 0033 and not in force until it is accepted.
+Status: accepted by Maryam Hajishah (project owner), 10 Dec 2026. Definitions of every metric: `docs/EVAL.md` (protocol v3.1,
+record 0033, accepted 25 Dec 2026).
 
 The decisions behind this file are `docs/decisions/0017-scope-and-out-of-scope.md` and
 `docs/decisions/0018-evaluation-first-redesign.md`.
@@ -43,10 +43,10 @@ A gate passes when the point estimate meets the target and the 95 % Wilson bound
 | Hallucination rate | incorrect or misgrounded answers / all answered questions | <= 0.05 | upper <= 0.10 |
 | Correct refusal rate | refused unanswerable / unanswerable | >= 0.95 | lower >= 0.85 |
 | Wrong refusal rate | refused answerable / answerable | <= 0.05 | upper <= 0.12 |
-| Fully correct rate | correct and complete answers / answerable; under v3.1 complete means every needed key fact | >= 0.80 | lower >= 0.70 |
+| Fully correct rate | correct and complete answers / answerable; complete means every needed key fact | >= 0.80 | lower >= 0.70 |
 | Grounded rate | grounded / correct or partly correct answers | >= 0.90 | lower >= 0.80 |
 
-Under v3.1:
+Since protocol v3.1:
 
 - The strict fully correct rate, in which every key fact counts, is reported next to the fully correct rate everywhere. The target
   and the floor apply to the rate in the table. If the two annotators of the marks do not reach the kappa below, they apply to the

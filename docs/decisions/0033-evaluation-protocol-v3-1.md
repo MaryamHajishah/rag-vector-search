@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-25
 decision-makers: Maryam Hajishah
 ---
@@ -28,7 +28,7 @@ sources, and the protocol has to say how the judge's label is made.
 
 ## Decision Outcome
 
-Proposed option: "Mark each key fact", because it corrects the gold by a rule that was fixed before any fact was marked, and it
+Chosen option: "Mark each key fact", because it corrects the gold by a rule that was fixed before any fact was marked, and it
 keeps the old number visible.
 
 ### Rule for the marks
@@ -79,7 +79,9 @@ The gates "hallucination rate" and "grounded rate" count as met only if they are
 
 In the second set, the judge's label comes from the `statements` of its reply, by the function that also derives Claude's label.
 It is taken for every answer that Claude calls correct or partly correct, whatever the judge says about correctness. A reply
-without any statement counts as `ungrounded`. So each of these answers has a label from the judge.
+without any statement counts as `ungrounded`. A reply that is invalid twice gives no statements: the answer then counts as
+`misgrounded` in the second set, the strictest reading, and the number of such replies is reported. There was none in the 96 test
+rows. So each of these answers has a label in the second set.
 
 On the 80 dev test questions of record 0028 (`python eval/judge_v3.py --test`, column "mixed", from the saved replies):
 
@@ -96,7 +98,8 @@ These figures use the strict correctness of v3.0. The validation of the judge (r
 
 * Good, because an answer is no longer called incomplete for leaving out what nobody asked.
 * Good, because the strict number stays in every report, so the effect of the change can be seen.
-* Good, because every graded answer has a groundedness label from both sources.
+* Good, because every graded answer has a groundedness label in both sets.
+* Bad, because an invalid reply is a fault of the judge and counts against the system.
 * Bad, because the change was made after the strict result of B on dev was known, and it can only raise the fully correct rate.
   The rule was fixed before the marks, but not before the result.
 * Bad, because Claude had read the dev responses of B and v1 before it marked the facts, and it also wrote or adjudicated the
@@ -105,13 +108,12 @@ These figures use the strict correctness of v3.0. The validation of the judge (r
 * Bad, because a `partly` fact that a response does not cover in full needs one more label: whether the core is stated.
 * Bad, because the gate rule makes the two gates harder to pass than under v3.0, and the pass probabilities in `docs/EVAL.md`
   (section 6) are for one set of labels.
-* Open: a judge reply that is invalid twice gives no statements. There was none in the 96 test rows. How such an answer counts in
-  the second set has to be fixed before the first validation response is judged.
 
 ## More Information
 
-* The protocol text is in `docs/EVAL.md` (sections 2, 4, 5, 7, 10 and 11), `docs/ANNOTATION.md` and `docs/REQUIREMENTS.md`. Until
-  this record is accepted, v3.0 is in force and every run record names v3.0.
+* The protocol text is in `docs/EVAL.md` (sections 2, 4, 5, 7, 10 and 11), `docs/ANNOTATION.md` and `docs/REQUIREMENTS.md`. Accepted
+  on 25 Dec 2026, so v3.1 is in force. The marks are not in a frozen dataset yet: until dataset v3.1 is frozen, the scripts use
+  dataset v3.0 by default, which gives the strict number only, and their run records name v3.0 for both.
 * Both setups of the baseline are scored again under v3.1. Results of v3.0 and v3.1 are not compared with each other, except for
   the strict rate, which has the same definition in both.
 * Related: record 0020 (protocol v3.0), 0027 (dataset v3.0), 0028 (judge setup), 0029 (judge result).

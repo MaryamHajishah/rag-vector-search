@@ -23,7 +23,8 @@ def asked(monkeypatch, tmp_path):
         monkeypatch.setenv(name, "")   # so that monkeypatch restores what respond() sets
     path, calls = tmp_path / "dev.jsonl", []
     path.write_text("gold")
-    monkeypatch.setattr(respond, "gold", lambda split, final_exam=False: (path, [q | {"split": split} for q in QUESTIONS], "v3.0"))
+    monkeypatch.setattr(respond, "gold", lambda split, final_exam=False, version="v3.0": (
+        path, [q | {"split": split} for q in QUESTIONS], version))
     monkeypatch.setattr(respond, "load_chunks", lambda strategy: CHUNKS)
     monkeypatch.setattr(respond, "RESULTS", tmp_path)
 
@@ -51,6 +52,12 @@ def test_a_finished_run_is_recorded_once_and_not_asked_again(asked):
     assert asked == ["QUESTION 1", "QUESTION 2", "QUESTION 3"] and out.read_bytes() == first
     [r] = [json.loads(p.read_text()) for p in runs.RUNS_DIR.glob("*.json")]
     assert (r["protocol"], r["dataset"]["version"], r["metrics"], r["counts"]["answered"]) == ("v3.0", "v3.0", {}, 3)
+
+
+def test_the_run_record_names_the_dataset_and_the_protocol(asked):
+    respond.respond("B", "dev", version="v3.1")
+    [r] = [json.loads(p.read_text()) for p in runs.RUNS_DIR.glob("*.json")]
+    assert (r["protocol"], r["dataset"]["version"]) == ("v3.1", "v3.1")
 
 
 def test_a_paused_run_continues_with_the_missing_questions(asked, monkeypatch):
@@ -82,3 +89,21 @@ def test_gold_refuses_a_file_that_is_not_the_frozen_one(tmp_path, monkeypatch):
     monkeypatch.setattr(respond, "GOLD", tmp_path)
     with pytest.raises(SystemExit, match="not the frozen file"):
         respond.gold("dev")
+
+
+def test_gold_takes_v3_1_from_its_own_folder_and_only_when_it_is_frozen(tmp_path, monkeypatch):
+    path = tmp_path / "dev.jsonl"
+    path.write_text("{}\n")
+    monkeypatch.setattr(respond, "GOLD_MARKED", tmp_path)
+    monkeypatch.setattr(respond, "load_questions", lambda p, final_exam, schema: [p])
+    with pytest.raises(SystemExit, match="no dataset v3.1 yet"):
+        respond.gold("dev", version="v3.1")
+    for name, status, ok in (("v3.1-draft", "draft", False), ("v3.1-draft", "frozen", False), ("v3.1", "frozen", True)):
+        manifest = {"dataset": name, "status": status, "files": {"dev.jsonl": {"sha256": runs.sha256(path)}}}
+        (tmp_path / "MANIFEST.json").write_text(json.dumps(manifest))
+        if ok:
+            assert respond.gold("dev", version="v3.1") == (path, [path], "v3.1")
+        else:
+            with pytest.raises(SystemExit, match="not the frozen file"):
+                respond.gold("dev", version="v3.1")
+    assert respond.DATASET == "v3.0" and respond.gold("dev")[2] == "v3.0"   # the default until v3.1 is frozen

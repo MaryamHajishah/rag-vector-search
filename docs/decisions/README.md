@@ -39,4 +39,4 @@ One file per decision, in MADR format (record 0000). New records start from `adr
 | [0030](0030-licences.md) | Licences: Apache-2.0 for the code, CC BY 4.0 for the evaluation data | accepted | 2026-12-23 |
 | [0031](0031-protection-of-the-api-and-the-repository.md) | Protection of the API and the repository: local use, one shared key, limits, pinned builds | accepted | 2026-12-23 |
 | [0032](0032-corpus-stays-at-the-published-text.md) | The corpus stays at the published text until the final test; the update follows as a new dataset version | accepted | 2026-12-23 |
-| [0033](0033-evaluation-protocol-v3-1.md) | Evaluation protocol v3.1: needed and extra key facts, and gates that hold with two sets of citation labels | proposed | 2026-12-25 |
+| [0033](0033-evaluation-protocol-v3-1.md) | Evaluation protocol v3.1: needed and extra key facts, and gates that hold with two sets of citation labels | accepted | 2026-12-25 |

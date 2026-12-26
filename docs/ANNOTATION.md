@@ -2,7 +2,7 @@
 
 How to write a question with its gold (part 1) and how to label a response (part 2). The definitions are in
 `docs/EVAL.md`: the fields in section 2, the types in section 3, the typology in section 4. This guide belongs to
-protocol v3.1 (record 0033, proposed; until it is accepted v3.0 is in force, which has no marks) and changes only together with it.
+protocol v3.1 (record 0033, in force since 25 Dec 2026) and changes only together with it.
 
 ## Part 1: writing a question and its gold
 
@@ -179,6 +179,9 @@ acts and check it against the act itself, also when it was not asked for.
   that covers no key fact at all is also `partly_correct`; its key fact count of 0 shows the difference.
 - `correct` if every needed fact and every core is there and nothing is false. A missing extra part changes nothing; a false
   statement about it makes the answer `incorrect`.
+
+For the dev responses labelled under v3.0, `eval/core_labels.py` lists the cores that need a label. A core is labelled from the
+question, the core and the response: `covered` when the response states it with its conditions, otherwise `missing`.
 
 The strict label of protocol v3.0 counts every key fact as needed. Code derives both labels from the same key fact labels, so the
 annotator does not choose between them.

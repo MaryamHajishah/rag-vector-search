@@ -188,13 +188,41 @@ def test_the_figures_per_setup(capsys):
     assert counts("B", "reference") == [(0, 4), (2, 2), (0, 4), (4, 4), (4, 4)]
     # the reference's correctness with the judge's statements: q3 is grounded, q4 without a statement is ungrounded
     assert counts("B", "mixed") == [(1, 4), (2, 2), (0, 4), (4, 4), (2, 4)]
-    assert counts("v1", "judge") == counts("v1", "mixed") == counts("v1", "reference") == [(0, 1), (1, 1), (3, 4), (1, 4), (1, 1)]   # q5 is left out
+    assert counts("v1", "judge") == [(0, 1), (1, 1), (3, 4), (1, 4), (1, 1)]   # q5 is left out
+    assert counts("v1", "mixed") == counts("v1", "reference") == [(1, 2), (1, 2), (3, 4), (1, 4), (1, 1)]   # q5 is incorrect
+    assert (out["B invalid replies"]["k"], out["v1 invalid replies"]["k"], out["v1 invalid replies"]["n"]) == (0, 1, 2)
     grounded = out["B kappa groundedness"]   # the reference calls both grounded, so kappa is 0 whatever the judge says
     assert (grounded["kappa"], grounded["table"]) == (0.0, [1, 0, 1, 0, 0, 0, 0, 0, 0])
     assert out["v1 kappa groundedness"]["kappa"] is None
     printed = capsys.readouterr().out
     assert "B groundedness: kappa 0.000 (2 items)" in printed and "v1 groundedness: kappa n/a (1 items)" in printed
-    assert "setup v1, 5 questions, 1 left out" in printed
+    assert "setup v1, 6 questions | invalid replies 0.500 (1/2)" in printed
+
+
+def test_an_invalid_reply_is_misgrounded_in_the_second_set_only():
+    questions, rows = [{"id": f"q{n}", "answerable": True} for n in range(1, 5)], [row(n) for n in range(1, 5)]
+    reference = {"row-001": labels(), "row-002": labels(facts=("covered", "missing")), "row-003": labels(false=["x"]),
+                 "row-004": labels(kind="refusal", support=())}
+    judged = {r["row"]: {"status": "invalid"} for r in rows}
+    out, invalid = J.setup_outcomes("B", questions, rows, {r["row"]: ["B"] for r in rows}, judged, reference)
+    assert (invalid, out["judge"]) == (4, [])
+    assert [(o["correctness"], o["groundedness"]) for o in out["reference"]] == [
+        ("correct", "grounded"), ("partly_correct", "grounded"), ("incorrect", None), ("refusal", None)]
+    assert [(o["correctness"], o["groundedness"]) for o in out["mixed"]] == [
+        ("correct", "misgrounded"), ("partly_correct", "misgrounded"), ("incorrect", None), ("refusal", None)]
+
+
+def test_the_judge_does_not_see_the_marks():
+    marked = row() | {"key_facts": [f | {"mark": "partly", "core": "CORE"} for f in row()["key_facts"]]}
+    assert J.message(marked, CHUNKS) == J.message(row(), CHUNKS)   # so the saved replies fit both datasets
+
+
+def test_the_validation_of_the_judge_stays_on_v3_0(monkeypatch, capsys):
+    monkeypatch.setattr(J, "run", lambda args: pytest.fail("the run started"))
+    monkeypatch.setattr(sys, "argv", ["judge_v3.py", "--test", "--dataset", "v3.1"])
+    with pytest.raises(SystemExit):
+        J.main()
+    assert "record 0029" in capsys.readouterr().err
 
 
 def test_two_rows_of_one_setup_for_one_question_stop_the_script():

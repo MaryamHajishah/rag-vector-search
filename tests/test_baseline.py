@@ -125,3 +125,43 @@ def test_authors_and_counts():
     table = B.breakdown(list(joined().values()), "type")
     assert table["direct_fact"] == {"answerable: correct, grounded": 1, "answerable: incorrect": 1,
                                     "answerable: partly_correct, misgrounded": 1, "answerable: refusal": 3}
+
+
+def marked_outcomes(core="covered"):
+    """The questions with F1 needed and F2 partly needed; a2 misses F2, so its core has a label."""
+    marks = ({"mark": "needed"}, {"mark": "partly", "core": "C2"})
+    questions = [q | {"key_facts": [f | m for f, m in zip(q["key_facts"], marks)]} for q in QUESTIONS]
+    labels = copy.deepcopy(LABELS)
+    labels["row-2"]["key_facts"][1]["core"] = core
+    return B.join("B", questions, RESPONSES, KEY, SHEET, labels, marked=True)
+
+
+def test_v3_1_has_the_needed_and_the_strict_rate():
+    old, new = B.gates(list(joined().values())), B.gates(list(marked_outcomes().values()))
+    assert (new["Fully correct rate"]["k"], new[B.STRICT]["k"], new[B.STRICT]["n"]) == (2, 1, 6)
+    assert new[B.STRICT]["text"] == old["Fully correct rate"]["text"] and "passed" not in new[B.STRICT]
+    assert B.STRICT not in old and B.STRICT not in B.paired_tests(joined(), joined())
+    assert all(new[m] == old[m] for m in old if m != "Fully correct rate")   # the marks change nothing else
+    assert B.gates(list(marked_outcomes("missing").values()))["Fully correct rate"]["k"] == 1
+
+
+def test_v3_1_tests_both_rates():
+    first, second = marked_outcomes(), marked_outcomes("missing")
+    tests = B.paired_tests(first, second)
+    assert {m: (tests[m]["n"], tests[m]["only_first"]) for m in ("Fully correct rate", B.STRICT)} == {
+        "Fully correct rate": (6, 1), B.STRICT: (6, 0)}
+
+
+def test_a_core_without_a_label_stops_the_join():
+    with pytest.raises(ValueError, match="no label for its core"):
+        marked_outcomes(core=None)
+
+
+def test_the_failure_sheet_shows_the_label_of_a_core():
+    labels = label("a2", ("covered", "missing"))
+    labels["key_facts"][1]["core"] = "missing"
+    q = question("a2")
+    q["key_facts"][1] |= {"mark": "partly", "core": "C2"}
+    f = B.failure(q, response("a2"), marked_outcomes("missing")["a2"], labels, [G1], [[G1]], lambda c: c)
+    assert [(k.get("core"), k["status"], k.get("core_status")) for k in f["key_facts"]] == [
+        (None, "covered", None), ("C2", "missing", "missing")]

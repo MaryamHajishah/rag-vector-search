@@ -1,8 +1,8 @@
 # Evaluation protocol v3.1
 
-Status: v3.1, proposed on 25 Dec 2026 by record 0033 (`docs/decisions/0033-evaluation-protocol-v3-1.md`) and not in force until
-that record is accepted. Until then v3.0 is in force, frozen 12 Dec 2026 by record 0020
-(`docs/decisions/0020-evaluation-protocol-v3.md`); section 11 lists the differences. Every change needs its own decision record and
+Status: v3.1, in force since 25 Dec 2026 by record 0033 (`docs/decisions/0033-evaluation-protocol-v3-1.md`). It replaces v3.0,
+frozen 12 Dec 2026 by record 0020 (`docs/decisions/0020-evaluation-protocol-v3.md`); section 11 lists the differences. The marks
+of section 4 need dataset v3.1. Until it is frozen, runs use dataset v3.0 and give the strict label only. Every change needs its own decision record and
 a new version number.
 
 Requirements and gates: `docs/REQUIREMENTS.md`. How to write questions and label responses: `docs/ANNOTATION.md`.
@@ -347,7 +347,7 @@ Responses:
    groundedness on every split.
 6. For the gates, the judge's groundedness is derived from the statements of its reply by the rules of section 4, for every answer
    that Claude calls correct or partly correct, whatever the judge says about correctness. A reply without any statement counts as
-   `ungrounded`.
+   `ungrounded`. When the reply is invalid twice, the answer counts as `misgrounded`, and the number of such replies is reported.
 
 Each kappa is reported with the raw agreement, the count of each label, and a 95 % bootstrap interval over questions.
 The results name the source of every label, and they say that the project has no human expert labels.
@@ -362,6 +362,7 @@ The results name the source of every label, and they say that the project has no
 - The dataset has its own version. v3.0 is frozen and stays as it is; v3.1 has the same questions with the marks, in a folder of
   its own. A manifest lists the SHA-256 of each file. Any change to a
   question or its gold is a new version with a decision record.
+- A run on dataset v3.0 is scored and recorded under protocol v3.0, a run on dataset v3.1 under protocol v3.1.
 - Every run record names the protocol version, the dataset version, the SHA-256 of the question file and the model ids.
 - The question files are in a public repository, so a model trained later may have seen them. Results hold for the
   model ids and dates in the run records.
