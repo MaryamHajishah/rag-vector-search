@@ -3,6 +3,7 @@
     python eval/respond.py --setup B                    # dev
     python eval/respond.py --setup v1
     python eval/respond.py --setup B --look 1           # validation, after look 1 was logged in docs/LOOKS.md
+    python eval/respond.py --setup B --dataset v3.1     # any split; the questions are those of v3.0, the run record names v3.1
 
 The setups are fixed here (SETUPS), so the answer settings in .env have no effect. One row per question goes to
 eval/results/responses_v3_<split>_<setup>.jsonl as soon as it is made: settings, response, context ids, valid and invalid
@@ -31,6 +32,9 @@ from rvs.llm.client import usage, use_cache  # noqa: E402
 
 EVAL = Path(__file__).parent
 GOLD = EVAL / "gold" / "v3"
+GOLD_MARKED = EVAL / "gold" / "v3.1"   # the same questions with the marks of the key facts (record 0033)
+DATASETS = ("v3.0", "v3.1")   # a run on dataset v3.x is scored and recorded under protocol v3.x
+DATASET = "v3.0"              # the default until v3.1 is frozen
 RESULTS = EVAL / "results"
 COMMON = {"RETRIEVAL_STORE": "pgvector", "RETRIEVAL_INDEX": "hnsw", "RETRIEVAL_STRATEGY": "legal_unit",
           "REFUSAL_DESIGN": "inline", "CITATION_PASS": "inline",
@@ -51,11 +55,18 @@ def responses_path(split: str, name: str) -> Path:
     return RESULTS / f"responses_v3_{split}_{name}.jsonl"
 
 
-def gold(split: str, final_exam: bool = False) -> tuple[Path, list[dict], str]:
+def add_dataset_option(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--dataset", choices=DATASETS, default=DATASET, help=f"version of the gold, default {DATASET}")
+
+
+def gold(split: str, final_exam: bool = False, version: str = DATASET) -> tuple[Path, list[dict], str]:
     """(file, questions, dataset version) of one split. The file must be the one the manifest names."""
-    path, manifest = GOLD / f"{split}.jsonl", json.loads((GOLD / "MANIFEST.json").read_text())
-    if manifest["status"] != "frozen" or sha256(path) != manifest["files"][path.name]["sha256"]:
-        raise SystemExit(f"{path.name} is not the frozen file of the manifest")
+    folder = {"v3.0": GOLD, "v3.1": GOLD_MARKED}[version]
+    if not (folder / "MANIFEST.json").exists():
+        raise SystemExit(f"there is no dataset {version} yet")
+    path, manifest = folder / f"{split}.jsonl", json.loads((folder / "MANIFEST.json").read_text())
+    if (manifest["dataset"], manifest["status"]) != (version, "frozen") or sha256(path) != manifest["files"][path.name]["sha256"]:
+        raise SystemExit(f"{path.name} is not the frozen file of the manifest of dataset {version}")
     return path, load_questions(path, final_exam, schema="v3"), manifest["dataset"]
 
 
@@ -69,10 +80,10 @@ def outcomes(rows: list[dict]) -> dict:
             "refused_by_code": dict(collections.Counter(r["refusal_reason"] for r in rows if r["refused"]))}
 
 
-def respond(name: str, split: str, look: int | None = None, final_exam: bool = False) -> list[dict]:
+def respond(name: str, split: str, look: int | None = None, final_exam: bool = False, version: str = DATASET) -> list[dict]:
     os.environ.update(SETUPS[name])
     s = settings()
-    path, questions, version = gold(split, final_exam)
+    path, questions, version = gold(split, final_exam, version)
     out = responses_path(split, name)
     before = sum(1 for _ in out.open()) if out.exists() else 0
     use_cache(True)
@@ -81,7 +92,7 @@ def respond(name: str, split: str, look: int | None = None, final_exam: bool = F
         print(f"{out.name}: complete and recorded, nothing to do")
         return rows
     with record("respond", f"{name}: {setup(s)}", models(s), {k: s[k] for k in SETTINGS},
-                dataset(path, questions, split) | {"version": version}, protocol="v3.0", look=look) as r:
+                dataset(path, questions, split) | {"version": version}, protocol=version, look=look) as r:
         rows = run_saved(with_articles(questions, load_chunks(s["strategy"])), s, out)
         r |= {"counts": outcomes(rows), "latency_ms": latency(rows),
               "outcomes": rows_file(out) | {"rows": len(rows), "from_earlier_runs": before}}
@@ -92,9 +103,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--setup", choices=SETUPS, required=True)
     add_options(ap)
+    add_dataset_option(ap)
     args = ap.parse_args()
     split = choose(args.split, args.look, args.final_exam)
-    rows = respond(args.setup, split, args.look, args.final_exam)
+    rows = respond(args.setup, split, args.look, args.final_exam, args.dataset)
     print(f"\nsetup {args.setup}, {split}: {len(rows)} responses | {outcomes(rows)}")
     if ms := latency(rows):
         print(f"latency ms over {ms['n']} live responses, without spacing pauses: p50 {ms['p50']} p95 {ms['p95']}")

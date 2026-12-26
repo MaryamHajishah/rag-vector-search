@@ -3,10 +3,15 @@
     make up                                  # Postgres is needed for the ranked lists
     python eval/baseline.py                  # print the tables
     python eval/baseline.py --write-records  # also save the per-question rows, the failure sheet of B and a run record
+    python eval/baseline.py --dataset v3.1   # needed key facts only, with the strict rate of v3.0 next to it
 
 Outcomes: a response with a row in the label sheet gets the labels of eval/labels/dev_reference.jsonl, which come from
 Claude and were made without the setup in view. A response without a row is a refusal that code recognised. The script
 stops unless each setup has exactly one outcome for each dev question.
+
+With dataset v3.1 the correctness is that of protocol v3.1 (record 0033), and the strict fully correct rate, in which every key
+fact counts, is printed next to the fully correct rate. This needs the labels of the cores (eval/core_labels.py); the script
+stops when one is missing.
 
 Diagnostics (docs/EVAL.md, section 5): each setup with its own retrieval, k and context. The questions are searched again
 (this embeds them on the CPU), because the stored context of v1 ends at rank 5 and B's has no ranks. The script stops when
@@ -15,7 +20,7 @@ to the generator. Context recall is taken at the setup's k (5 for v1, 10 for B),
 
 Files in eval/results/ (not in the repository): baseline_dev_rows.jsonl, one row per question and setup; and
 failures_dev_B.jsonl, one row per question that B did not answer correctly and grounded, or did not refuse when
-unanswerable. The run record has aggregates only.
+unanswerable. With dataset v3.1 their names end in _v3.1. The run record has aggregates only.
 """
 import argparse
 import collections
@@ -26,11 +31,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))  # the eval scripts are siblings, not a package
 import stats  # noqa: E402
 from answer_eval import SETTINGS, load_chunks, models, setup  # noqa: E402
+from core_labels import CORES, core_rows, with_cores  # noqa: E402
 from diagnostics import (MAX_RANK, METRICS, citation_precision, first_ranks, ndcg, recall, rr, unit_chunks,  # noqa: E402
                          whole_unit_results)
 from judge_v3 import derive  # noqa: E402
 from label_sheet import KEY, LABELS  # noqa: E402
-from respond import RESULTS, gold, responses_path  # noqa: E402
+from respond import RESULTS, add_dataset_option, gold, responses_path  # noqa: E402
 
 from rvs.eval.runs import dataset, load, record, rows_file, sha256  # noqa: E402
 from rvs.generate.answer import unit_key  # noqa: E402
@@ -39,12 +45,13 @@ NAMES = ("B", "v1")   # the order of every paired comparison: B against v1
 CAUSES = {"below_threshold": "below_floor", "llm_not_covered": "not_covered"}   # refusals that code recognises
 IN_WORDS = "in_words"   # an answer to the code, a refusal to the reader (docs/EVAL.md, section 4)
 ANSWERED = ("correct", "partly_correct")   # the answers that have a groundedness label
-ROWS, FAILURES = RESULTS / "baseline_dev_rows.jsonl", RESULTS / "failures_dev_B.jsonl"
+STRICT = "Strict fully correct rate"   # only with dataset v3.1; reported, not a gate
 # docs/EVAL.md section 7: which questions a paired comparison uses, and what counts as 1
 PAIRED = {"Hallucination rate": (lambda o: True, lambda o: hallucinated(o)),
           "Correct refusal rate": (lambda o: not o["answerable"], lambda o: o["correctness"] == "refusal"),
           "Wrong refusal rate": (lambda o: o["answerable"], lambda o: o["correctness"] == "refusal"),
           "Fully correct rate": (lambda o: o["answerable"], lambda o: o["correctness"] == "correct"),
+          STRICT: (lambda o: o["answerable"], lambda o: o["strict_correctness"] == "correct"),
           "Grounded rate": (lambda o: o["correctness"] in ANSWERED, lambda o: o["groundedness"] == "grounded")}
 
 
@@ -66,8 +73,9 @@ def hallucinated(o: dict) -> bool:
 
 
 def join(name: str, questions: list[dict], responses: list[dict], key: dict[str, list[str]], sheet: dict[str, dict],
-         reference: dict[str, dict]) -> dict[str, dict]:
-    """Question id -> outcome of one setup. `key` is sheet row -> setups, `sheet` and `reference` are by sheet row."""
+         reference: dict[str, dict], marked: bool = False) -> dict[str, dict]:
+    """Question id -> outcome of one setup. `key` is sheet row -> setups, `sheet` and `reference` are by sheet row. With
+    `marked` key facts (dataset v3.1) the correctness is that of protocol v3.1, and each outcome also has the strict one."""
     ids = [q["id"] for q in questions]
     if collections.Counter(r["id"] for r in responses) != collections.Counter(ids):
         raise SystemExit(f"setup {name} does not have exactly one response to each question")
@@ -84,12 +92,14 @@ def join(name: str, questions: list[dict], responses: list[dict], key: dict[str,
             raise SystemExit(f"setup {name}, {q['id']}: refused by code {r['refused']}, but sheet row {row}")
         if row is None:
             labels, cause = None, CAUSES[r["refusal_reason"]]
-            correctness, groundedness = "refusal", None
+            correctness = strict = "refusal"
+            groundedness = None
         else:
             labels = reference[row]
             if labels["id"] != q["id"] or sheet[row]["response"] != r["answer"]:
                 raise SystemExit(f"setup {name}, {q['id']}: {row} labels another response")
-            correctness, groundedness = derive(q["answerable"], labels)
+            strict, groundedness = derive(q["answerable"], labels)
+            correctness = derive(q["answerable"], labels, q["key_facts"])[0] if marked else strict
             cause = IN_WORDS if correctness == "refusal" else None
         out[q["id"]] = {"id": q["id"], "setup": name, "answerable": q["answerable"], "type": q["type"], "author": author(q),
                         "response_type": "refusal" if correctness == "refusal" else "answer", "refusal_cause": cause,
@@ -97,13 +107,20 @@ def join(name: str, questions: list[dict], responses: list[dict], key: dict[str,
                         "key_facts": len(q["key_facts"]),
                         "key_facts_covered": sum(f["status"] == "covered" for f in labels["key_facts"]) if labels else 0,
                         "latency_ms": round(r["timings_ms"]["total"] - r["timings_ms"]["pause"], 1), "sheet_row": row}
+        if marked:
+            out[q["id"]]["strict_correctness"] = strict
     if by_id:
         raise SystemExit(f"setup {name}: sheet rows of unknown questions {sorted(by_id)}")
     return out
 
 
+def has_strict(outcomes: list[dict]) -> bool:
+    return any("strict_correctness" in o for o in outcomes)
+
+
 def gate_counts(outcomes: list[dict]) -> dict[str, tuple[int, int]]:
-    """(numerator, denominator) of the five gate metrics (docs/EVAL.md, section 5)."""
+    """(numerator, denominator) of the five gate metrics (docs/EVAL.md, section 5), and of the strict fully correct rate when
+    the outcomes have the strict label."""
     answers = [o for o in outcomes if o["response_type"] == "answer"]
     yes, no = [o for o in outcomes if o["answerable"]], [o for o in outcomes if not o["answerable"]]
     graded = [o for o in answers if o["correctness"] in ANSWERED]
@@ -111,18 +128,23 @@ def gate_counts(outcomes: list[dict]) -> dict[str, tuple[int, int]]:
             "Correct refusal rate": (sum(o["response_type"] == "refusal" for o in no), len(no)),
             "Wrong refusal rate": (sum(o["response_type"] == "refusal" for o in yes), len(yes)),
             "Fully correct rate": (sum(o["correctness"] == "correct" for o in yes), len(yes)),
+            **({STRICT: (sum(o["strict_correctness"] == "correct" for o in yes), len(yes))} if has_strict(outcomes) else {}),
             "Grounded rate": (sum(o["groundedness"] == "grounded" for o in graded), len(graded))}
 
 
 def gates(outcomes: list[dict]) -> dict[str, dict]:
-    """Each metric with its interval and whether it would pass. Gates are decided on the final split only."""
-    return {m: (stats.gate(m, k, n) if n else {"passed": None}) | stats.rate(k, n) for m, (k, n) in gate_counts(outcomes).items()}
+    """Each metric with its interval and whether it would pass; the strict rate is not a gate, so it has no `passed`. Gates
+    are decided on the final split only."""
+    return {m: ({} if m == STRICT else stats.gate(m, k, n) if n else {"passed": None}) | stats.rate(k, n)
+            for m, (k, n) in gate_counts(outcomes).items()}
 
 
 def paired_tests(first: dict[str, dict], second: dict[str, dict]) -> dict[str, dict]:
     """Exact McNemar per metric, on the questions where `use` holds for both setups."""
     out = {}
     for m, (use, hit) in PAIRED.items():
+        if m == STRICT and not has_strict(list(first.values())):
+            continue
         ids = [i for i in first if use(first[i]) and use(second[i])]
         out[m] = stats.mcnemar([hit(first[i]) for i in ids], [hit(second[i]) for i in ids])
     return out
@@ -204,6 +226,7 @@ def failure(q: dict, row: dict, o: dict, labels: dict | None, ranked: list[str],
     """What a reader needs to type the failure. `units` describes the context before the refusal floor; for a refusal below
     the floor the generator never saw it."""
     status = {f["id"]: f["status"] for f in labels["key_facts"]} if labels else {}
+    core = {f["id"]: {"core_status": f["core"]} for f in labels["key_facts"] if "core" in f} if labels else {}
     return {"id": q["id"], "question": q["question"], "type": q["type"], "answerable": q["answerable"], "author": o["author"],
             "unanswerable_reason": q.get("unanswerable_reason"), "gold_units": q["gold_units"],
             "acceptable_units": q["acceptable_units"],
@@ -213,6 +236,7 @@ def failure(q: dict, row: dict, o: dict, labels: dict | None, ranked: list[str],
             "top_score": row["top_score"], "floor": float(row["threshold"]), "refusal_cause": o["refusal_cause"],
             "response": row["answer"], "valid_citations": row["citations"], "invalid_citations": row["invalid_citations"],
             "key_facts": [{"id": f"K{n}", **f, "status": status.get(f"K{n}", "not labelled: refused by code")}
+                          | core.get(f"K{n}", {})
                           for n, f in enumerate(q["key_facts"], 1)],
             "correctness": o["correctness"], "groundedness": o["groundedness"],
             "false_statements": labels["false_statements"] if labels else [], "statements": labels["statements"] if labels else [],
@@ -232,16 +256,21 @@ def recorded_latency(path: Path) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--write-records", action="store_true", help="save the rows, the failure sheet of B and a run record")
+    add_dataset_option(ap)
     args = ap.parse_args()
-    path, questions, version = gold("dev")
+    path, questions, version = gold("dev", version=args.dataset)
+    marked = version != "v3.0"
     chunks = load_chunks("legal_unit")
     units, key = unit_chunks(chunks), json.loads(KEY.read_text())
     sheet, reference = ({r["row"]: r for r in read(LABELS / f)} for f in ("dev_sheet.jsonl", "dev_reference.jsonl"))
     if not set(key) == set(sheet) == set(reference):
         raise SystemExit("the key, the sheet and the reference labels do not have the same rows")
+    if marked:
+        reference = with_cores(reference, core_rows(questions, sheet, reference), read(CORES) if CORES.exists() else [])
 
     responses = {name: {r["id"]: r for r in read(responses_path("dev", name))} for name in NAMES}
-    outcomes = {name: join(name, questions, read(responses_path("dev", name)), key, sheet, reference) for name in NAMES}
+    outcomes = {name: join(name, questions, read(responses_path("dev", name)), key, sheet, reference, marked)
+                for name in NAMES}
     groups = {"B": lambda c: unit_key(chunks[c]), "v1": lambda c: c}   # what one result is: a whole unit, or a chunk
     settings, ranked, results = {}, {}, {}
     for name in NAMES:
@@ -272,7 +301,7 @@ def main() -> None:
                         "by_author": breakdown(rows, "author"), "by_type": breakdown(rows, "type")}
         print(f"\nsetup {name}: {setup(settings[name])}")
         for m, g in per_setup[name]["gates"].items():
-            print(f"  {m}: {g['text']} | would pass: {g['passed']}")
+            print(f"  {m}: {g['text']} | " + (f"would pass: {g['passed']}" if "passed" in g else "not a gate"))
         for m, d in per_setup[name]["diagnostics"].items():
             print(f"  {m}{'@' + str(settings[name]['k']) if m == 'context_recall' else ''}: {d['text']}")
         print(f"  answers to answerable questions without a citation: {uncited}")
@@ -299,19 +328,21 @@ def main() -> None:
         print(f"  {', '.join(k for k in kind if k)}: {n}")
     if not args.write_records:
         return
-    ROWS.write_text("".join(json.dumps(o) + "\n" for name in NAMES for o in outcomes[name].values()))
-    FAILURES.write_text("".join(json.dumps(f, ensure_ascii=False) + "\n" for f in failures), encoding="utf-8")
+    suffix = f"_{version}" if marked else ""   # the files of v3.0 stay as their run record names them
+    rows_path, failures_path = RESULTS / f"baseline_dev_rows{suffix}.jsonl", RESULTS / f"failures_dev_B{suffix}.jsonl"
+    rows_path.write_text("".join(json.dumps(o) + "\n" for name in NAMES for o in outcomes[name].values()))
+    failures_path.write_text("".join(json.dumps(f, ensure_ascii=False) + "\n" for f in failures), encoding="utf-8")
     inputs = {p.name: sha256(p) for p in (LABELS / "dev_reference.jsonl", LABELS / "dev_sheet.jsonl", KEY,
-                                         *(responses_path("dev", name) for name in NAMES))}
+                                         *([CORES] if marked else []), *(responses_path("dev", name) for name in NAMES))}
     config = {"setups": settings, "labels": "reference, Claude, blind to the setup", "model_calls": "none, stored responses",
               "inputs_sha256": inputs}
     used = {f"{name} {role}": m for name in NAMES for role, m in models(settings[name]).items()}
     with record("baseline", "B against v1", used, config, dataset(path, questions, "dev") | {"version": version},
-                protocol="v3.0") as r:
+                protocol=version) as r:
         r |= {"metrics": {f"{name} {m}": v for name in NAMES for part in per_setup[name].values() for m, v in part.items()},
               "paired_mcnemar_B_v1": tests, "paired_difference_B_minus_v1": differences, "counts": counts, "latency_ms": latency,
               "failures_B": {", ".join(k for k in kind if k): n for kind, n in sorted(kinds.items(), key=str)},
-              "outcomes": rows_file(ROWS) | {"rows": len(NAMES) * len(questions)}}
+              "outcomes": rows_file(rows_path) | {"rows": len(NAMES) * len(questions)}}
 
 
 if __name__ == "__main__":

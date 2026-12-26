@@ -5,6 +5,8 @@
 * `dev_split.json`: the 30 calibration and 80 test questions of the judge validation.
 * `dev_reference.jsonl`: the reference labels, one row per sheet row, made by Claude (an LLM, not a legal expert) on
   23 Dec 2026 by `docs/ANNOTATION.md`, before any judge output existed.
+* `dev_core_sheet.jsonl` and `dev_core_reference.jsonl` (made after dataset v3.1 is frozen): the cores of `partly` key facts that
+  are missing as a whole, and whether each response states them (`eval/core_labels.py`, record 0033).
 
 Fields of a reference row: `row`, `id`, `reason`, `response_type`, `key_facts` (`id`, `status`), `false_statements`,
 `statements` (`quote`, `support`). They are those of the judge's reply. Code derives correctness and groundedness from
