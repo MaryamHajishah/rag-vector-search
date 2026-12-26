@@ -70,6 +70,23 @@ def test_each_rule_is_checked(q, text):
     assert any(text in p for p in S.problems(q)), S.problems(q)
 
 
+def with_marks(*marks: dict) -> dict:
+    return changed(ANSWERABLE, key_facts=[f | m for f, m in zip(ANSWERABLE["key_facts"], marks)])
+
+
+def test_marks_are_optional_and_checked_when_there():
+    core = {"mark": "partly", "core": "Whoever puts its name on it."}
+    for marks in (({"mark": "needed"}, {"mark": "extra"}), (core, {"mark": "extra"})):
+        assert S.problems(with_marks(*marks)) == []
+    for marks, text in ((({"mark": "needed"}, {}), "key fact 2 has no mark"),
+                        (({"mark": "vital"}, {"mark": "needed"}), "key fact 1 has no mark of"),
+                        (({"mark": "partly"}, {"mark": "needed"}), "key fact 1: core goes with"),
+                        (({"mark": "needed"}, {"mark": "extra", "core": "x"}), "key fact 2: core goes with"),
+                        (({"mark": "needed"}, {"mark": "partly", "core": ""}), "may have mark and core"),
+                        (({"mark": "extra"}, {"mark": "extra"}), "no key fact is needed")):
+        assert any(text in p for p in S.problems(with_marks(*marks))), text
+
+
 def test_units_must_exist_in_the_corpus():
     assert "not chunk ids: ['AIA:rct:84']" in S.problems(ANSWERABLE, {"AIA:art:25:1"})[0]
     assert "not chunk ids" in S.problems(changed(ANSWERABLE, acceptable_units=[

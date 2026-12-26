@@ -1,0 +1,544 @@
+{
+ "run_id": "20261224T215455Z-baseline-dev",
+ "script": "baseline",
+ "setup": "B against v1",
+ "status": "complete",
+ "started_utc": "2026-12-24T21:54:55+00:00",
+ "ended_utc": "2026-12-24T21:54:55+00:00",
+ "git": {
+  "sha": "cda92357704ffbc9fecf5bec08159ac88dd53750",
+  "dirty": true
+ },
+ "protocol": "v3.0",
+ "look": null,
+ "dataset": {
+  "file": "eval/gold/v3/dev.jsonl",
+  "version": "v3.0",
+  "schema": "v3",
+  "sha256": "959874c9490326dff1b029a0c8e8ce74540551063df32ad47e3d38be1cc30c2f",
+  "split": "dev",
+  "answerable": 75,
+  "unanswerable": 35
+ },
+ "models": {
+  "B generator": "gemini gemini-3.1-flash-lite",
+  "B embedding": "BAAI/bge-base-en-v1.5",
+  "v1 generator": "ollama qwen2.5:3b",
+  "v1 embedding": "BAAI/bge-small-en-v1.5"
+ },
+ "config": {
+  "setups": {
+   "B": {
+    "provider": "gemini",
+    "model": "gemini-3.1-flash-lite",
+    "store": "pgvector",
+    "index": "hnsw",
+    "strategy": "legal_unit",
+    "mode": "article",
+    "threshold": "0.6185",
+    "k": 10,
+    "prompt": "v2",
+    "refusal": "inline",
+    "citation": "inline",
+    "grey_high": 0.67,
+    "expand": "unit",
+    "expand_top": 10
+   },
+   "v1": {
+    "provider": "ollama",
+    "model": "qwen2.5:3b",
+    "store": "pgvector",
+    "index": "hnsw",
+    "strategy": "legal_unit",
+    "mode": "vector",
+    "threshold": "0.7229",
+    "k": 5,
+    "prompt": "v1",
+    "refusal": "inline",
+    "citation": "inline",
+    "grey_high": 0.67,
+    "expand": "off",
+    "expand_top": 10
+   }
+  },
+  "labels": "reference, Claude, blind to the setup",
+  "model_calls": "none, stored responses",
+  "inputs_sha256": {
+   "dev_reference.jsonl": "c3095518955590c2707fc45bfdf157f83581e724173f96bc0693d17270366d5b",
+   "dev_sheet.jsonl": "a51edfebe6597d3b62fa900a50056afb6c787392ef046fb1a0dae45455c3a148",
+   "label_key.json": "ed89a248c917c04fb1d394d2d87418e4e50aebe7b001b6406a9866ea4fa3b7e7",
+   "responses_v3_dev_B.jsonl": "1f4574c63e8629b3e955d5905bd28375c5bd19bcfb49496203afbecd06a1af04",
+   "responses_v3_dev_v1.jsonl": "8deabec8d535fbe35e2141e96ec223814db2cf9be122ba544c8e47dcbefdc750"
+  }
+ },
+ "metrics": {
+  "B Hallucination rate": {
+   "k": 7,
+   "n": 77,
+   "value": 0.09090909090909091,
+   "low": 0.044735710601777307,
+   "high": 0.17596118281112327,
+   "text": "0.091 (7/77) [0.04, 0.18]",
+   "gate": "Hallucination rate",
+   "target": 0.05,
+   "floor": 0.1,
+   "passed": false
+  },
+  "B Correct refusal rate": {
+   "k": 31,
+   "n": 35,
+   "value": 0.8857142857142857,
+   "low": 0.7404853135378618,
+   "high": 0.9546482066690265,
+   "text": "0.886 (31/35) [0.74, 0.95]",
+   "gate": "Correct refusal rate",
+   "target": 0.95,
+   "floor": 0.85,
+   "passed": false
+  },
+  "B Wrong refusal rate": {
+   "k": 2,
+   "n": 75,
+   "value": 0.02666666666666667,
+   "low": 0.007343689006131395,
+   "high": 0.09211488187759148,
+   "text": "0.027 (2/75) [0.01, 0.09]",
+   "gate": "Wrong refusal rate",
+   "target": 0.05,
+   "floor": 0.12,
+   "passed": true
+  },
+  "B Fully correct rate": {
+   "k": 38,
+   "n": 75,
+   "value": 0.5066666666666667,
+   "low": 0.3959837845781367,
+   "high": 0.6166998975220926,
+   "text": "0.507 (38/75) [0.40, 0.62]",
+   "gate": "Fully correct rate",
+   "target": 0.8,
+   "floor": 0.7,
+   "passed": false
+  },
+  "B Grounded rate": {
+   "k": 70,
+   "n": 71,
+   "value": 0.9859154929577465,
+   "low": 0.92443949479751,
+   "high": 0.9975093967294558,
+   "text": "0.986 (70/71) [0.92, 1.00]",
+   "gate": "Grounded rate",
+   "target": 0.9,
+   "floor": 0.8,
+   "passed": true
+  },
+  "B context_recall": {
+   "n": 75,
+   "mean": 0.9077777777777777,
+   "low": 0.8555555555555554,
+   "high": 0.9566666666666667,
+   "text": "0.908 (n 75) [0.86, 0.96]"
+  },
+  "B recall_at_5": {
+   "n": 75,
+   "mean": 0.8688888888888889,
+   "low": 0.8066388888888888,
+   "high": 0.9255555555555556,
+   "text": "0.869 (n 75) [0.81, 0.93]"
+  },
+  "B mrr": {
+   "n": 75,
+   "mean": 0.7887407407407406,
+   "low": 0.7142222222222222,
+   "high": 0.8588185185185184,
+   "text": "0.789 (n 75) [0.71, 0.86]"
+  },
+  "B ndcg_at_10": {
+   "n": 75,
+   "mean": 0.7786255404833391,
+   "low": 0.7157897835155799,
+   "high": 0.8402177179023124,
+   "text": "0.779 (n 75) [0.72, 0.84]"
+  },
+  "B citation_precision": {
+   "n": 73,
+   "mean": 0.7842139595564254,
+   "low": 0.7177429876060013,
+   "high": 0.8454011741682974,
+   "text": "0.784 (n 73) [0.72, 0.85]"
+  },
+  "v1 Hallucination rate": {
+   "k": 24,
+   "n": 49,
+   "value": 0.4897959183673469,
+   "low": 0.3557511031030579,
+   "high": 0.6253243625953195,
+   "text": "0.490 (24/49) [0.36, 0.63]",
+   "gate": "Hallucination rate",
+   "target": 0.05,
+   "floor": 0.1,
+   "passed": false
+  },
+  "v1 Correct refusal rate": {
+   "k": 33,
+   "n": 35,
+   "value": 0.9428571428571428,
+   "low": 0.8139294257983508,
+   "high": 0.9841868381428914,
+   "text": "0.943 (33/35) [0.81, 0.98]",
+   "gate": "Correct refusal rate",
+   "target": 0.95,
+   "floor": 0.85,
+   "passed": false
+  },
+  "v1 Wrong refusal rate": {
+   "k": 28,
+   "n": 75,
+   "value": 0.37333333333333335,
+   "low": 0.2725596912402111,
+   "high": 0.48645034885543303,
+   "text": "0.373 (28/75) [0.27, 0.49]",
+   "gate": "Wrong refusal rate",
+   "target": 0.05,
+   "floor": 0.12,
+   "passed": false
+  },
+  "v1 Fully correct rate": {
+   "k": 13,
+   "n": 75,
+   "value": 0.17333333333333334,
+   "low": 0.10419146268357259,
+   "high": 0.27430811440519387,
+   "text": "0.173 (13/75) [0.10, 0.27]",
+   "gate": "Fully correct rate",
+   "target": 0.8,
+   "floor": 0.7,
+   "passed": false
+  },
+  "v1 Grounded rate": {
+   "k": 23,
+   "n": 34,
+   "value": 0.6764705882352942,
+   "low": 0.508428945939082,
+   "high": 0.808683564359745,
+   "text": "0.676 (23/34) [0.51, 0.81]",
+   "gate": "Grounded rate",
+   "target": 0.9,
+   "floor": 0.8,
+   "passed": false
+  },
+  "v1 context_recall": {
+   "n": 75,
+   "mean": 0.632,
+   "low": 0.5417777777777778,
+   "high": 0.7217777777777776,
+   "text": "0.632 (n 75) [0.54, 0.72]"
+  },
+  "v1 recall_at_5": {
+   "n": 75,
+   "mean": 0.632,
+   "low": 0.5417777777777778,
+   "high": 0.7217777777777776,
+   "text": "0.632 (n 75) [0.54, 0.72]"
+  },
+  "v1 mrr": {
+   "n": 75,
+   "mean": 0.607037037037037,
+   "low": 0.5192592592592593,
+   "high": 0.6966666666666667,
+   "text": "0.607 (n 75) [0.52, 0.70]"
+  },
+  "v1 ndcg_at_10": {
+   "n": 75,
+   "mean": 0.5775323916441846,
+   "low": 0.5009492234314292,
+   "high": 0.6577115325632646,
+   "text": "0.578 (n 75) [0.50, 0.66]"
+  },
+  "v1 citation_precision": {
+   "n": 45,
+   "mean": 0.6574074074074074,
+   "low": 0.5203703703703704,
+   "high": 0.787037037037037,
+   "text": "0.657 (n 45) [0.52, 0.79]"
+  }
+ },
+ "outcomes": {
+  "file": "eval/results/baseline_dev_rows.jsonl",
+  "sha256": "57920c6c3c4cf92c5633c2b3d4e69667cb3ee502bed22815d803b833d5b17ec1",
+  "rows": 220
+ },
+ "paired_mcnemar_B_v1": {
+  "Hallucination rate": {
+   "n": 110,
+   "only_first": 5,
+   "only_second": 22,
+   "p": 0.0015137195587158203
+  },
+  "Correct refusal rate": {
+   "n": 35,
+   "only_first": 1,
+   "only_second": 3,
+   "p": 0.625
+  },
+  "Wrong refusal rate": {
+   "n": 75,
+   "only_first": 0,
+   "only_second": 26,
+   "p": 2.9802322387695312e-08
+  },
+  "Fully correct rate": {
+   "n": 75,
+   "only_first": 26,
+   "only_second": 1,
+   "p": 4.172325134277344e-07
+  },
+  "Grounded rate": {
+   "n": 34,
+   "only_first": 11,
+   "only_second": 0,
+   "p": 0.0009765625
+  }
+ },
+ "paired_difference_B_minus_v1": {
+  "context_recall": {
+   "n": 75,
+   "mean": 0.2757777777777778,
+   "low": 0.20044444444444445,
+   "high": 0.3506722222222222,
+   "text": "0.276 (n 75) [0.20, 0.35]"
+  },
+  "recall_at_5": {
+   "n": 75,
+   "mean": 0.23688888888888893,
+   "low": 0.164,
+   "high": 0.31244999999999995,
+   "text": "0.237 (n 75) [0.16, 0.31]"
+  },
+  "mrr": {
+   "n": 75,
+   "mean": 0.1817037037037037,
+   "low": 0.09637037037037037,
+   "high": 0.26881481481481484,
+   "text": "0.182 (n 75) [0.10, 0.27]"
+  },
+  "ndcg_at_10": {
+   "n": 75,
+   "mean": 0.2010931488391545,
+   "low": 0.13530206179999205,
+   "high": 0.2663810658951818,
+   "text": "0.201 (n 75) [0.14, 0.27]"
+  },
+  "citation_precision": {
+   "n": 45,
+   "mean": 0.1355026455026455,
+   "low": -0.016084656084656083,
+   "high": 0.2928597883597883,
+   "text": "0.136 (n 45) [-0.02, 0.29]"
+  }
+ },
+ "counts": {
+  "B": {
+   "refusal_causes": {
+    "answerable": {
+     "below_floor": 1,
+     "not_covered": 1
+    },
+    "unanswerable": {
+     "below_floor": 10,
+     "in_words": 5,
+     "not_covered": 16
+    }
+   },
+   "answers_without_a_citation": 0,
+   "by_author": {
+    "Claude, new": {
+     "answerable: correct, grounded": 1,
+     "answerable: partly_correct, grounded": 7,
+     "unanswerable: incorrect": 1,
+     "unanswerable: refusal": 9
+    },
+    "Qwen drafts": {
+     "answerable: correct, grounded": 22,
+     "answerable: partly_correct, grounded": 5
+    },
+    "older questions": {
+     "answerable: correct, grounded": 15,
+     "answerable: incorrect": 2,
+     "answerable: partly_correct, grounded": 20,
+     "answerable: partly_correct, misgrounded": 1,
+     "answerable: refusal": 2,
+     "unanswerable: incorrect": 3,
+     "unanswerable: refusal": 22
+    }
+   },
+   "by_type": {
+    "condition_or_exception": {
+     "answerable: correct, grounded": 7,
+     "answerable: incorrect": 1,
+     "answerable: partly_correct, grounded": 8,
+     "answerable: refusal": 1
+    },
+    "cross_regulation": {
+     "answerable: correct, grounded": 1,
+     "answerable: incorrect": 1,
+     "answerable: partly_correct, grounded": 12,
+     "answerable: refusal": 1
+    },
+    "direct_fact": {
+     "answerable: correct, grounded": 10,
+     "answerable: partly_correct, grounded": 4
+    },
+    "no_fixed_value": {
+     "answerable: correct, grounded": 3,
+     "answerable: partly_correct, grounded": 2
+    },
+    "number_deadline_amount": {
+     "answerable: correct, grounded": 11,
+     "answerable: partly_correct, grounded": 3
+    },
+    "unanswerable_act_not_indexed": {
+     "unanswerable: incorrect": 1,
+     "unanswerable: refusal": 13
+    },
+    "unanswerable_case_or_guidance": {
+     "unanswerable: refusal": 5
+    },
+    "unanswerable_national_law": {
+     "unanswerable: incorrect": 2,
+     "unanswerable: refusal": 5
+    },
+    "unanswerable_near_miss": {
+     "unanswerable: incorrect": 1,
+     "unanswerable: refusal": 8
+    },
+    "who_must_do_what": {
+     "answerable: correct, grounded": 6,
+     "answerable: partly_correct, grounded": 3,
+     "answerable: partly_correct, misgrounded": 1
+    }
+   }
+  },
+  "v1": {
+   "refusal_causes": {
+    "answerable": {
+     "below_floor": 14,
+     "not_covered": 14
+    },
+    "unanswerable": {
+     "below_floor": 22,
+     "not_covered": 11
+    }
+   },
+   "answers_without_a_citation": 2,
+   "by_author": {
+    "Claude, new": {
+     "answerable: incorrect": 2,
+     "answerable: partly_correct, misgrounded": 1,
+     "answerable: refusal": 5,
+     "unanswerable: refusal": 10
+    },
+    "Qwen drafts": {
+     "answerable: correct, grounded": 8,
+     "answerable: correct, misgrounded": 1,
+     "answerable: correct, ungrounded": 1,
+     "answerable: incorrect": 3,
+     "answerable: partly_correct, grounded": 5,
+     "answerable: partly_correct, misgrounded": 5,
+     "answerable: refusal": 4
+    },
+    "older questions": {
+     "answerable: correct, grounded": 3,
+     "answerable: incorrect": 8,
+     "answerable: partly_correct, grounded": 7,
+     "answerable: partly_correct, misgrounded": 2,
+     "answerable: partly_correct, ungrounded": 1,
+     "answerable: refusal": 19,
+     "unanswerable: incorrect": 2,
+     "unanswerable: refusal": 23
+    }
+   },
+   "by_type": {
+    "condition_or_exception": {
+     "answerable: correct, grounded": 3,
+     "answerable: incorrect": 1,
+     "answerable: partly_correct, grounded": 3,
+     "answerable: partly_correct, misgrounded": 2,
+     "answerable: refusal": 8
+    },
+    "cross_regulation": {
+     "answerable: incorrect": 5,
+     "answerable: partly_correct, grounded": 1,
+     "answerable: partly_correct, misgrounded": 1,
+     "answerable: refusal": 8
+    },
+    "direct_fact": {
+     "answerable: correct, grounded": 4,
+     "answerable: correct, misgrounded": 1,
+     "answerable: partly_correct, grounded": 3,
+     "answerable: partly_correct, misgrounded": 2,
+     "answerable: partly_correct, ungrounded": 1,
+     "answerable: refusal": 3
+    },
+    "no_fixed_value": {
+     "answerable: refusal": 5
+    },
+    "number_deadline_amount": {
+     "answerable: correct, grounded": 2,
+     "answerable: correct, ungrounded": 1,
+     "answerable: incorrect": 3,
+     "answerable: partly_correct, grounded": 3,
+     "answerable: partly_correct, misgrounded": 1,
+     "answerable: refusal": 4
+    },
+    "unanswerable_act_not_indexed": {
+     "unanswerable: incorrect": 1,
+     "unanswerable: refusal": 13
+    },
+    "unanswerable_case_or_guidance": {
+     "unanswerable: incorrect": 1,
+     "unanswerable: refusal": 4
+    },
+    "unanswerable_national_law": {
+     "unanswerable: refusal": 7
+    },
+    "unanswerable_near_miss": {
+     "unanswerable: refusal": 9
+    },
+    "who_must_do_what": {
+     "answerable: correct, grounded": 2,
+     "answerable: incorrect": 4,
+     "answerable: partly_correct, grounded": 2,
+     "answerable: partly_correct, misgrounded": 2
+    }
+   }
+  }
+ },
+ "latency_ms": {
+  "B": {
+   "n": 110,
+   "p50": 1207.6,
+   "p95": 2183.1,
+   "run_id": "20261223T000956Z-respond-dev"
+  },
+  "v1": {
+   "n": 110,
+   "p50": 30553.3,
+   "p95": 69320.3,
+   "run_id": "20261223T001820Z-respond-dev"
+  }
+ },
+ "failures_B": {
+  "answerable, incorrect": 2,
+  "answerable, partly_correct, grounded": 32,
+  "answerable, partly_correct, misgrounded": 1,
+  "answerable, refusal, below_floor": 1,
+  "answerable, refusal, not_covered": 1,
+  "unanswerable, incorrect": 4
+ },
+ "llm": {
+  "calls": {},
+  "cache_hits": {},
+  "rate_limited": {}
+ }
+}

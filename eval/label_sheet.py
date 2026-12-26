@@ -8,6 +8,8 @@ Reads the dev responses of the setups v1 and B (eval/respond.py) and writes:
 - eval/results/label_key.json: row id -> setups. Not in the repository, and not to be opened before the labels are done.
 - eval/labels/dev_split.json: 30 calibration and 80 test questions, so both responses to a question are on one side.
 
+The sheet is made from dataset v3.0 and stays as it was labelled. What dataset v3.1 adds has its own sheet (eval/core_labels.py).
+
 Left out of the sheet: responses that code recognises as refusals (below the floor, or the model's NOT_COVERED). The user
 sees the same fixed sentence for all of them. Their counts are printed.
 """
@@ -77,7 +79,7 @@ def split_questions(questions: list[dict]) -> dict[str, list[str]]:
 
 
 def main() -> None:
-    _, questions, version = gold("dev")
+    _, questions, version = gold("dev", version="v3.0")
     missing = [name for name in SETUPS if not responses_path("dev", name).exists()]
     if missing:
         raise SystemExit(f"no dev responses of {missing}; run eval/respond.py first")

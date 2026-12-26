@@ -3,6 +3,7 @@ and citation precision.
 
     python eval/diagnostics.py                   # setups A and B on dev, from their stored answers; no model call
     python eval/diagnostics.py --write-records   # also save the per-question rows and one run record per setup
+    python eval/diagnostics.py --dataset v3.1    # the same numbers: the diagnostics do not use the marks of the key facts
 
 A and B are the setups of docs/decisions/0006 (one chunk per article; whole units). Both used the same retrieval, and the
 context of A is its ranked list. The results of B are the units of that list, built with the function that built its
@@ -26,16 +27,14 @@ sys.path.insert(0, str(Path(__file__).parent))  # the eval scripts are siblings,
 import stats  # noqa: E402
 from answer_eval import SETTINGS, context_recall, load_chunks, models, scores, setup  # noqa: E402
 from regression import row_settings  # noqa: E402
+from respond import add_dataset_option, gold  # noqa: E402
 from run_eval import recall_at_5, reciprocal_rank  # noqa: E402
 from s15b import RESULTS, SETUPS  # noqa: E402
 
 from rvs.eval.runs import dataset, record, rows_file  # noqa: E402
-from rvs.eval.schema import load_questions  # noqa: E402
 from rvs.generate.answer import doc_order, expand_units, parse_citations, unit_key  # noqa: E402
 from rvs.stores.base import Hit  # noqa: E402
 
-GOLD = Path(__file__).parent / "gold" / "v3"
-DEV = GOLD / "dev.jsonl"
 MAX_RANK = 10   # the retriever returns at most 10 results
 METRICS = ("context_recall", "recall_at_5", "mrr", "ndcg_at_10", "citation_precision")
 SAME_RETRIEVAL = ("store", "index", "strategy", "mode", "k")
@@ -137,10 +136,12 @@ def stored_rows(name: str, questions: list[dict], rows: dict[str, dict] | None =
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--write-records", action="store_true", help="save the per-question rows and a run record for each setup")
+    add_dataset_option(ap)
     args = ap.parse_args()
     chunks = load_chunks("legal_unit")
     units = unit_chunks(chunks)
-    answerable = [q for q in load_questions(DEV, chunk_ids=set(chunks), schema="v3") if q["answerable"]]
+    path, all_questions, version = gold("dev", version=args.dataset)
+    answerable = [q for q in all_questions if q["answerable"]]
     saved = {name: stored(name) for name in ("A", "B")}
     questions, skipped = with_answers(answerable, [set(r) for r in saved.values()])
     print(f"dev: {len(answerable)} answerable questions, {len(questions)} with stored answers of A and B, "
@@ -157,7 +158,6 @@ def main() -> None:
     if differs:
         raise SystemExit(f"the stored context of setup B is not the expanded list of setup A for {differs}")
     groups = {"A": lambda g: g, "B": lambda g: unit_key(chunks[g])}
-    version = json.loads((GOLD / "MANIFEST.json").read_text())["dataset"]
 
     for name in ("A", "B"):
         scored = [score(q, rows[name][q["id"]], results[name][q["id"]], groups[name]) for q in questions]
@@ -175,7 +175,7 @@ def main() -> None:
             out = RESULTS / f"diagnostics_v3_dev_{name}.jsonl"
             out.write_text("".join(json.dumps(x) + "\n" for x in scored))
             with record("diagnostics", f"{name}: {setup(s)}", models(s), {k: s[k] for k in SETTINGS} | {"model_calls": "none, stored rows"},
-                        dataset(DEV, questions, "dev") | {"version": version}, protocol="v3.0") as r:
+                        dataset(path, questions, "dev") | {"version": version}, protocol=version) as r:
                 r |= {"metrics": metrics, "outcomes": rows_file(out) | {"rows": len(scored)}}
 
 

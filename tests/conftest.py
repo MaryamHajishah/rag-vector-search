@@ -1,11 +1,14 @@
 """Registers the `services` marker and skips those tests when Postgres or Qdrant is not reachable. Answer settings that
 .env may set (python-dotenv loads it when rvs.generate.answer is imported) are cleared for every test, so the tests
 see the code defaults and not the chosen setup (for example CONTEXT_EXPAND=unit, which refuses LLM_PROVIDER=ollama).
+That module is imported here, before the first test: an import inside a test would load .env after the clearing.
 Run records and cached replies of a test go to its temporary folder, never to runs/ or cache/llm/."""
 import sys
 from pathlib import Path
 
 import pytest
+
+import rvs.generate.answer  # noqa: F401  loads .env
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "eval"))  # the eval scripts import each other by module name
 

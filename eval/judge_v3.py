@@ -8,12 +8,24 @@
 
 One request per response. The judge sees the question, the key facts, the gold units, the passages the response cites and
 the response, never the setup. It answers small questions (is this fact covered, does this passage support this sentence);
-derive() turns the answers into correctness and groundedness, for the reference labels in the same way.
+derive() turns the answers into correctness and groundedness, for the reference labels in the same way. With the marked key
+facts of dataset v3.1 it gives the correctness of protocol v3.1 (record 0033), without them the strict one of v3.0.
 
 Each row is saved as soon as it is made, and the same command continues after the saved rows. When a daily quota is reached
 or the provider stays overloaded, the run exits with code 75 or 76. Every row keeps the hash of its request, so rows made
 from another prompt or other texts stop the script. Rows and disagreements are printed for dev only. (eval/judge.py is
 the judge of protocol v2.)
+
+--test also reports the kappa of the response type, both kappas per setup, and the gate metrics of docs/EVAL.md, section 5,
+per setup from the judge's labels next to the reference. It reads which setup wrote a row (eval/results/label_key.json) only
+when every row is judged. "mixed" is the second set of labels of the gate rule (record 0033): correctness from the
+reference and groundedness from the judge's statements, whatever the judge says about correctness. An answer whose reply is
+invalid twice is misgrounded there, and the number of such replies is printed and recorded.
+
+--calibration and --test stay on dataset v3.0, on which the judge was validated (record 0029). --responses also takes --dataset
+v3.1; the request is the same, because the judge does not see the marks, and the judge's own correctness stays the strict one.
+
+When the saved rows have no run record with these figures, the script writes one and sends nothing.
 """
 import argparse
 import collections
@@ -27,8 +39,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))  # the eval scripts are siblings, not a package
 import stats  # noqa: E402
 from answer_eval import load_chunks  # noqa: E402
-from label_sheet import LABELS, sheet  # noqa: E402
-from respond import EVAL, RESULTS, gold  # noqa: E402
+from label_sheet import KEY, LABELS, sheet  # noqa: E402
+from respond import DATASET, EVAL, RESULTS, add_dataset_option, gold  # noqa: E402
 
 from rvs.eval.runs import dataset, load, record, rows_file, sha256  # noqa: E402
 from rvs.eval.splits import current, require_allowed  # noqa: E402
@@ -46,6 +58,8 @@ MAX_PROMPT_TOKENS = 5_000  # above this the run stops before the first request (
 CHARS_PER_TOKEN = 4        # rough estimate for English; the reply has the real count
 CORRECTNESS = ("refusal", "correct", "partly_correct", "incorrect")
 GROUNDEDNESS = ("grounded", "ungrounded", "misgrounded")
+SETUP_NAMES = ("B", "v1")
+TYPE_KAPPA = "kappa response type"   # its presence marks a run record that has the figures per setup
 VALUES = {"response_type": ("refusal", "answer"), "status": ("covered", "missing", "contradicted"),
           "support": ("supported", "not_supported", "no_citation")}
 
@@ -112,19 +126,41 @@ def parse(text: str, ids: list[str]) -> dict | None:
     return d | {"key_facts": sorted(d["key_facts"], key=lambda f: ids.index(f["id"]))} if ok else None
 
 
-def derive(answerable: bool, labels: dict) -> tuple[str, str | None]:
+def groundedness(statements: list[dict]) -> str:
+    """The groundedness of an answer from the support of its key statements; without any statement it is ungrounded."""
+    support = {s["support"] for s in statements}
+    if "not_supported" in support:
+        return "misgrounded"
+    return "grounded" if support == {"supported"} else "ungrounded"
+
+
+def stated(label: dict, fact: dict) -> bool:
+    """Protocol v3.1: nothing that the question needs is missing from this key fact. `label` has the status of the whole
+    fact and, for a `partly` fact that is not covered, `core`: covered or missing."""
+    if fact["mark"] == "extra" or label["status"] == "covered":
+        return True
+    if fact["mark"] == "needed":
+        return False
+    if label.get("core") not in ("covered", "missing"):
+        raise ValueError(f"{label['id']} is marked partly and not covered, but has no label for its core")
+    return label["core"] == "covered"
+
+
+def derive(answerable: bool, labels: dict, facts: list[dict] | None = None) -> tuple[str, str | None]:
     """(correctness, groundedness) from the fields of a reply or of a reference row. Groundedness is None unless the
-    answer is correct or partly correct."""
+    answer is correct or partly correct. Without `facts` the label is the strict one: every key fact counts. With `facts`,
+    the marked key facts of the question in their order, it is the one of protocol v3.1. The marks can only turn partly
+    correct into correct: anything false, also in an extra part, is incorrect in both."""
     status = {f["status"] for f in labels["key_facts"]}
     if labels["response_type"] == "refusal":
         return "refusal", None
     if not answerable or "contradicted" in status or labels["false_statements"]:
         return "incorrect", None
-    correctness = "correct" if status == {"covered"} else "partly_correct"
-    support = {s["support"] for s in labels["statements"]}
-    if "not_supported" in support:
-        return correctness, "misgrounded"
-    return correctness, "grounded" if support == {"supported"} else "ungrounded"   # ungrounded also without any statement
+    if facts is None:
+        complete = status == {"covered"}
+    else:
+        complete = all([stated(label, fact) for label, fact in zip(labels["key_facts"], facts, strict=True)])
+    return "correct" if complete else "partly_correct", groundedness(labels["statements"])
 
 
 def ask(system: str, user: str, effort: str, seed: int) -> dict:
@@ -188,7 +224,14 @@ def dev_rows(side: str) -> tuple[list[dict], dict[str, dict]]:
     return [r for r in rows if r["id"] in ids], reference
 
 
-def response_rows(path: Path, chunks: dict, look: int | None, final_exam: bool) -> tuple[list[dict], str]:
+def side_questions(side: str) -> list[dict]:
+    """Every dev question of one side, also those that have no row because code recognised each response as a refusal. The
+    validation of the judge stays on dataset v3.0."""
+    ids = set(json.loads((LABELS / "dev_split.json").read_text())[side])
+    return [q for q in gold("dev", version="v3.0")[1] if q["id"] in ids]
+
+
+def response_rows(path: Path, chunks: dict, look: int | None, final_exam: bool, version: str = DATASET) -> tuple[list[dict], str]:
     """(rows in the form of the sheet, split) of one response file. Refusals recognised by code are left out."""
     responses = read(path)
     splits = {current(r["split"]) for r in responses}
@@ -196,7 +239,7 @@ def response_rows(path: Path, chunks: dict, look: int | None, final_exam: bool) 
         raise SystemExit(f"{path.name}: {len(splits)} splits in the file, expected one")
     require_allowed(splits, look, final_exam)
     split = splits.pop()
-    _, questions, _ = gold(split, final_exam)
+    _, questions, _ = gold(split, final_exam, version)
     if {r["id"]: r["question"] for r in responses} != {q["id"]: q["question"] for q in questions}:
         raise SystemExit(f"{path.name} does not fit the {split} questions")   # no id in the message: it may be validation
     return sheet(questions, {path.stem: responses}, chunks)[0], split
@@ -220,8 +263,76 @@ def agreement(rows: list[dict], judged: dict[str, dict], reference: dict[str, di
     return {d: stats.kappa_report([t[i] for i in sorted(t)], RESAMPLES, SEED) for d, t in tables.items()}
 
 
-def print_agreement(result: dict) -> None:
-    for (dimension, k), values in zip(result.items(), (CORRECTNESS, GROUNDEDNESS)):
+def type_agreement(rows: list[dict], judged: dict[str, dict], reference: dict[str, dict]) -> dict:
+    """Kappa of refusal against answer, over questions, invalid replies left out. Not part of the gate (record 0028)."""
+    tables = collections.defaultdict(lambda: [0] * 4)
+    for row in rows:
+        j = judged[row["row"]]
+        if j["status"] == "valid":
+            ours, theirs = (c != "refusal" for c in (derive(row["answerable"], reference[row["row"]])[0], j["correctness"]))
+            tables[row["id"]][2 * ours + theirs] += 1
+    return stats.kappa_report([tables[i] for i in sorted(tables)], RESAMPLES, SEED)
+
+
+def setup_outcomes(name: str, questions: list[dict], rows: list[dict], key: dict[str, list[str]], judged: dict[str, dict],
+                   reference: dict[str, dict]) -> tuple[dict[str, list[dict]], int]:
+    """(outcomes by source of the labels, invalid replies) of one setup, one outcome per question. The sources: `judge`,
+    `reference`, and `mixed`, which has the correctness of the reference and, for every answer that is correct or partly
+    correct there, the groundedness of the judge's statements. A question without a sheet row is a refusal that code
+    recognised, in all three. A reply that was invalid twice has no labels: `judge` leaves the question out, and in `mixed` the
+    answer is misgrounded, the strictest reading (record 0033). So `reference` and `mixed`, the two sets of the gate rule, always
+    have every question."""
+    own = [r for r in rows if name in key[r["row"]]]
+    by_id = {r["id"]: r for r in own}
+    if len(by_id) != len(own) or not set(by_id) <= {q["id"] for q in questions}:
+        raise SystemExit(f"setup {name}: the sheet rows do not fit the questions")
+    out, invalid = {"judge": [], "reference": [], "mixed": []}, 0
+    for q in questions:
+        row = by_id.get(q["id"])
+        if row is None:
+            labels = dict.fromkeys(out, ("refusal", None))
+        else:
+            j = judged[row["row"]]
+            c, g = derive(q["answerable"], reference[row["row"]])
+            labels = {"reference": (c, g)}
+            if j["status"] == "invalid":
+                invalid += 1
+                labels["mixed"] = (c, "misgrounded" if g else None)
+            else:
+                labels |= {"judge": (j["correctness"], j["groundedness"]),
+                           "mixed": (c, groundedness(j["statements"]) if g else None)}
+        for source, (correctness, grounded) in labels.items():
+            out[source].append({"answerable": q["answerable"], "correctness": correctness, "groundedness": grounded,
+                                "response_type": "refusal" if correctness == "refusal" else "answer"})
+    return out, invalid
+
+
+def print_per_setup(questions: list[dict], rows: list[dict], key: dict[str, list[str]], judged: dict[str, dict],
+                    reference: dict[str, dict]) -> dict[str, dict]:
+    """Both kappas and the five gate metrics of each setup, printed and returned for the run record. Whether a gate passes
+    is not shown: gates are decided on the final split."""
+    from baseline import gate_counts   # here, because baseline.py imports derive() from this file
+    out = {}
+    for name in SETUP_NAMES:
+        kappas = agreement([r for r in rows if name in key[r["row"]]], judged, reference)
+        print_agreement({f"{name} {d}": k for d, k in kappas.items()}, (CORRECTNESS, GROUNDEDNESS))
+        out |= {f"{name} kappa {d}": k for d, k in kappas.items()}
+        outcomes, invalid = setup_outcomes(name, questions, rows, key, judged, reference)
+        replies = stats.rate(invalid, sum(name in key[r["row"]] for r in rows))
+        print(f"\nsetup {name}, {len(questions)} questions | invalid replies {replies['text']}: "
+              "left out of judge, misgrounded in mixed")
+        out[f"{name} invalid replies"] = replies
+        counts = {source: gate_counts(o) for source, o in outcomes.items()}
+        for metric in counts["judge"]:
+            rates = {source: stats.rate(*c[metric]) for source, c in counts.items()}
+            print(f"  {metric:<22}" + "".join(f" {source} {r['text']:<30}" for source, r in rates.items()).rstrip())
+            out |= {f"{name} {metric}, {source}": r for source, r in rates.items()}
+    return out
+
+
+def print_agreement(result: dict, labels: tuple) -> None:
+    """One table per kappa, so that a label which one side never gave can be seen; `labels` has the values of each."""
+    for (dimension, k), values in zip(result.items(), labels):
         print(f"\n{dimension}: kappa {k['text']}, {k['questions']} questions | raw agreement {k['agreement']['text']}"
               + (f" | kappa undefined in {k['undefined_resamples']} resamples" if k["undefined_resamples"] else ""))
         size = len(values)
@@ -255,7 +366,7 @@ def print_disagreements(rows: list[dict], judged: dict[str, dict], reference: di
 def run(args: argparse.Namespace) -> None:
     chunks, reference = load_chunks("legal_unit"), None
     if args.responses:
-        rows, split = response_rows(args.responses, chunks, args.look, args.final_exam)
+        rows, split = response_rows(args.responses, chunks, args.look, args.final_exam, args.dataset)
         name = args.responses.stem
     else:
         side, split = "calibration" if args.calibration else "test", "dev"
@@ -300,22 +411,31 @@ def run(args: argparse.Namespace) -> None:
             return {}
         print_disagreements(rows, judged, reference)
         result = agreement(rows, judged, reference)
-        print_agreement(result)
-        return {f"kappa {d}": k for d, k in result.items()}
+        print_agreement(result, (CORRECTNESS, GROUNDEDNESS))
+        metrics = {f"kappa {d}": k for d, k in result.items()}
+        if args.test:   # every row is judged here: judge() leaves by an exception when a run pauses
+            of_type = type_agreement(rows, judged, reference)
+            print_agreement({"response type": of_type}, (VALUES["response_type"],))
+            key = json.loads(KEY.read_text())
+            metrics |= {TYPE_KAPPA: of_type} | print_per_setup(side_questions(side), rows, key, judged, reference)
+        return metrics
 
     saved = {r["row"] for r in read(out)}
-    if saved >= set(users) and any((r["outcomes"] or {}).get("sha256") == sha256(out) for r in load("judge_v3", split)):
+    if saved >= set(users) and any((r["outcomes"] or {}).get("sha256") == sha256(out)
+                                   and (not args.test or TYPE_KAPPA in r["metrics"]) for r in load("judge_v3", split)):
         finish()   # everything is saved and recorded: only print it again
     else:
-        path, questions, version = gold(split, args.final_exam)
+        path, questions, version = gold(split, args.final_exam, args.dataset)
         ids = {r["id"] for r in rows}
         config = {"rows": name, "prompt": prompt.name, "prompt_sha256": sha256(prompt), "reasoning_effort": args.effort,
                   "temperature": 0, "seeds": [SEED, SECOND_SEED]}
         if reference is not None:
             config |= {f: sha256(LABELS / f) for f in ("dev_sheet.jsonl", "dev_split.json", "dev_reference.jsonl")}
+        if args.test:   # `data` below counts the questions that have a row; the gate metrics use the whole side
+            config |= {KEY.name: sha256(KEY), "gate_metric_questions": len(side_questions(side))}
         data = dataset(path, [q for q in questions if q["id"] in ids], split) | {"version": version}
         with record("judge_v3", f"judge {name}, {args.prompt}, effort {args.effort}", {"judge": f"{PROVIDER}/{MODEL}"},
-                    config, data, protocol="v3.0", look=args.look) as r:
+                    config, data, protocol=version, look=args.look) as r:
             r["metrics"] = finish()
             r["outcomes"] = rows_file(out) | {"rows": len(rows), "from_earlier_runs": len(saved)}
     print(f"LLM use this run: {client.usage()}")
@@ -334,7 +454,10 @@ def main() -> None:
     ap.add_argument("--longest", type=int, metavar="N", help="judge only the N longest prompts")
     ap.add_argument("--look", type=int, metavar="N", help="validation responses, as look N of docs/LOOKS.md")
     ap.add_argument("--final-exam", action="store_true", help="responses to the sealed final questions (once, at release)")
+    add_dataset_option(ap)
     args = ap.parse_args()
+    if args.responses is None and args.dataset != "v3.0":
+        ap.error("--calibration and --test are the validation of the judge on dataset v3.0 (record 0029)")
     if args.responses is None and (args.look is not None or args.final_exam):
         ap.error("--look and --final-exam go with --responses")
     if args.responses is None or not (args.look is not None or args.final_exam):

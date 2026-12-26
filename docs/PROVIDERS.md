@@ -33,14 +33,14 @@ https://aistudio.google.com/docs/deprecations.
 
 | Model | Requests per minute | Requests per day | Tokens per minute | Tokens per day | Spacing in the code |
 |---|---|---|---|---|---|
-| `openai/gpt-oss-120b` | 30 | 100 (headers, 21 Dec 2026) | 8,000 | not measured | 3 s |
+| `openai/gpt-oss-120b` | 30 | 100 (headers, 21 Dec 2026) | 8,000 | limit unknown, use measured below | 3 s |
 | `openai/gpt-oss-20b` | 30 | 1,000 | 8,000 | 200,000 | 3 s |
 | `qwen/qwen3.8-27b` | 30 | 100 (headers, 20 and 21 Dec 2026) | 8,000 | not measured | 3 s |
 
 The response headers of `openai/gpt-oss-20b` confirm 1,000 requests per day and 8,000 tokens per minute. For
 `qwen/qwen3.8-27b` (20 and 21 Dec 2026) and `openai/gpt-oss-120b` (21 Dec 2026) the headers give 100 requests per day
 (`x-ratelimit-limit-requests`) and 8,000 tokens per minute (`x-ratelimit-limit-tokens`), not the 1,000 requests per day
-listed earlier for all three models. Their tokens per day have no header and were not measured.
+listed earlier for all three models. Their limit of tokens per day has no header and is not known.
 
 The token limit is the one that matters here:
 
@@ -68,6 +68,27 @@ three models (one call each). Data use was not checked.
   output in `failed_generation` (1 of 41 dev drafts; the same request sent again later gave valid JSON).
 - 41 drafts of about 500 tokens each, 3 s apart, met the 8,000 tokens per minute limit 10 times; every retry after 20 s
   succeeded.
+
+`openai/gpt-oss-120b`, measured on 23 to 25 Dec 2026 while judging dev responses (records 0028 and 0029), with JSON schema output
+and reasoning effort "medium":
+
+| Run (`runs/`) | Responses judged | Requests sent | Of these, per-minute 429 | End |
+|---|---|---|---|---|
+| `20261223T120530Z-judge_v3-dev` | 32 | 50 | 18 | complete |
+| `20261224T141016Z-judge_v3-dev` | 32 | 52 | 19 | complete |
+| `20261224T151440Z-judge_v3-dev` | 58 | 95 | 35 | daily limit, exit code 75 |
+| `20261225T213621Z-judge_v3-dev` | 38 | 58 | 20 | complete |
+
+- Tokens per response, on the 96 test rows (`python eval/judge_v3.py --test`): in median 1,615, max 3,458; out, with the reasoning,
+  median 904, max 2,943. Together 265,552 for the 96 rows, a mean of 2,766.
+- Requests per day: on 24 Dec the two runs sent 147 requests within 80 minutes before the daily limit stopped them. Without the 54
+  per-minute 429s that is 93. This fits a limit of 100 requests a day in which a request refused with a per-minute 429 does not
+  count, but the headers were not read during the runs. A check of the 3 longest rows on that day has no run record and is not
+  in these counts.
+- Tokens per day: the 90 responses of 24 Dec used about 249,000 tokens at the mean above (an estimate). The run record
+  does not hold the error text, so it does not show whether requests or tokens stopped the run.
+- About one request in three met the 8,000 tokens per minute limit. The 38 responses of 25 Dec took 9 minutes.
+- For planning: at most about 90 responses a day.
 
 Sources: https://console.groq.com/docs/rate-limits, https://console.groq.com/docs/models,
 https://console.groq.com/docs/structured-outputs, https://console.groq.com/docs/errors.

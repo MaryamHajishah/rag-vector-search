@@ -2,7 +2,7 @@
 
 How to write a question with its gold (part 1) and how to label a response (part 2). The definitions are in
 `docs/EVAL.md`: the fields in section 2, the types in section 3, the typology in section 4. This guide belongs to
-protocol v3.0 and changes only together with it.
+protocol v3.1 (record 0033, in force since 25 Dec 2026) and changes only together with it.
 
 ## Part 1: writing a question and its gold
 
@@ -61,6 +61,31 @@ Go through this list in order and take the first type that fits.
 - When the question asks for a list, each item is a fact. The question "Which uses of AI does the AI Act ban
   completely?" has eight, one for each of points (a) to (h) of Article 5(1).
 - Leave out what is true but not asked. It belongs neither in the key facts nor in the reference answer.
+
+### Marks: needed, partly or extra
+
+Some key facts of dataset v3.0 say more than the question asks. The marks separate the two. Read the question as the person asked
+it and give each key fact one mark:
+
+- `needed`: without the fact the question is not answered, or the person would draw a wrong conclusion for the situation in the
+  question. Always needed:
+  - every item of a list the question asks for;
+  - the number, date or amount asked for, with the event that starts a period;
+  - a condition or exception that decides whether the rule applies to the person in the question.
+- `extra`: true and related, but the question is fully answered without it. Usual cases: where the act lists something, how a duty
+  is organised, exceptions for other actors, what happens afterwards, definitions nobody asked for.
+- `partly`: one part is needed, the rest is extra. Write the needed part as `core`, in one sentence, by leaving words out of the
+  fact. Add nothing new.
+
+In doubt the mark is `needed`. Every question keeps at least one needed fact or core. Set the mark from the question and the facts
+alone, never from a response.
+
+A mark file has one JSON object per key fact, with the facts of a question counted from 1. The rows here are invented:
+
+```json
+{"split": "dev", "id": "x01", "fact": 1, "mark": "needed", "core": null}
+{"split": "dev", "id": "x01", "fact": 2, "mark": "partly", "core": "The provider must inform the authority within 15 days."}
+```
 
 ### Reference answer
 
@@ -144,14 +169,22 @@ Everything else is an `answer`. To decide point 2:
 
 ### Step 2: correctness (answers only)
 
-Check each key fact: covered with its conditions, missing, or contradicted. Then read every other statement about the
+Check each key fact: covered with its conditions, missing, or contradicted. When a fact with the mark `partly` is missing as a
+whole, label also whether its core is covered or missing. Then read every other statement about the
 acts and check it against the act itself, also when it was not asked for.
 
 - `incorrect` if anything is false. This includes a claim that the act sets no figure, limit, deadline or duty when it
   does, and any `answer` to an unanswerable question.
-- `partly_correct` if nothing is false and at least one key fact, or one of its conditions, is missing. An answer that
-  covers no key fact at all is also `partly_correct`; its key fact count of 0 shows the difference.
-- `correct` if every key fact is there and nothing is false.
+- `partly_correct` if nothing is false and at least one needed fact or core, or one of its conditions, is missing. An answer
+  that covers no key fact at all is also `partly_correct`; its key fact count of 0 shows the difference.
+- `correct` if every needed fact and every core is there and nothing is false. A missing extra part changes nothing; a false
+  statement about it makes the answer `incorrect`.
+
+For the dev responses labelled under v3.0, `eval/core_labels.py` lists the cores that need a label. A core is labelled from the
+question, the core and the response: `covered` when the response states it with its conditions, otherwise `missing`.
+
+The strict label of protocol v3.0 counts every key fact as needed. Code derives both labels from the same key fact labels, so the
+annotator does not choose between them.
 
 A "Not covered:" line in an answer says what the response could not find. If the acts do answer that part, the fact is
 missing; the line is not a false statement.
@@ -176,7 +209,7 @@ The repeated question, linking sentences and "Not covered:" lines are not key st
 
 All responses are from the dev split, made by the setups of protocol v2. Setups A and B are those of
 `docs/decisions/0006-context-assembly-whole-units.md`; their texts are also in `eval/correctness_v2_dev.csv` (row
-numbers below). The qwen2.5:3b responses are from files in `eval/results/`, which is not in the repository. "[...]"
+numbers below). Their correctness labels are the strict ones, because these examples have no marks. The qwen2.5:3b responses are from files in `eval/results/`, which is not in the repository. "[...]"
 marks a cut.
 
 #### `refusal`: q71, setup A (row 105)
